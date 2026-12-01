@@ -94,7 +94,8 @@ const App = {
           </svg>
           <div class="hatch-flash" id="hatchFlash"></div>
           <div class="hatch-pet" id="hatchPet">🐣</div>
-        </div>`:`<div class="companion-portrait">💛</div>`}
+        </div>`:`<div class="wx-avatar setup-avatar" style="background:${Avatar.current().bg}" onclick="App.cycleAvatarSetup()">${Avatar.svg()}<span class="wx-online"></span></div>
+        <div class="center muted" style="font-size:11px;margin:-8px 0 12px">${currentLang==='zh'?'轻点头像换一个':'Tap to change avatar'}</div>`}
         <div class="card">
           <div class="field"><label>${t('setup_name')}</label>
             <input type="text" id="setupName" placeholder="${t('setup_name_ph')}" value="${this.esc(s.name)}"></div>
@@ -185,11 +186,7 @@ const App = {
         </div>
         <div class="pet-bubble" id="petBubble">${t('pet_mood_idle')}</div>
         <div class="pet-svg-holder" id="petHolder"></div>
-      </div>` : `
-      <div class="pet-stage" style="display:flex;flex-direction:column;justify-content:center;">
-        <div class="companion-portrait">${this.roleEmoji(p.role)}</div>
-        <div class="companion-quote">${currentLang==='zh'?'我在这里，想说的时候随时来找我。':'I\'m here whenever you feel like talking.'}</div>
-      </div>`;
+      </div>` : this.companionStage(p);
     this.setView(`
       ${stage}
       <div class="soft center">
@@ -210,6 +207,57 @@ const App = {
   roleEmoji(role){
     return ({pet:'🐾',brother:'👦',sister:'👧',older_sister:'👩',boyfriend:'👨',girlfriend:'👩',bestie:'👭',friend:'🧑'})[role]||'💛';
   },
+  // cute WeChat-style avatar for human companion mode
+  companionStage(p){
+    const a=Avatar.current();
+    const sig=Avatar.signature(p,currentLang);
+    const label=currentLang==='zh'?a.zh:a.en;
+    return `
+      <div class="pet-stage companion-stage">
+        <div class="deco">
+          <div class="sun"></div><div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
+          <div class="hill2"></div><div class="hill"></div>
+          <span class="flower f1">🌼</span><span class="flower f2">🌸</span>
+          <span class="flower f3">🌷</span><span class="flower f4">🌼</span>
+          <span class="sparkle sp1"></span><span class="sparkle sp2"></span><span class="sparkle sp3"></span>
+        </div>
+        <div class="wx-card">
+          <div class="wx-avatar" id="wxAvatar" style="background:${a.bg}" onclick="App.cycleAvatar()">
+            ${Avatar.svg()}<span class="wx-online"></span>
+          </div>
+          <div class="wx-name">${this.esc(p.name||'')} <span class="wx-tag">${label}</span></div>
+          <div class="wx-signature">${this.esc(sig)}</div>
+          <div class="wx-hint">${currentLang==='zh'?'轻点头像可以换一个':'Tap the avatar to change it'}</div>
+        </div>
+      </div>`;
+  },
+  cycleAvatar(){
+    const next=(Avatar.index()+1)%Avatar.arts.length;
+    Avatar.set(next);
+    this.go('home');
+    this.toast(currentLang==='zh'?'换好啦':'Changed');
+  },
+  cycleAvatarSetup(){
+    const s={persona:this.setup.persona, name:document.getElementById('setupName')?.value||this.setup.name,
+      traits:[...(this.setup.traits||[])], role:document.getElementById('setupRole')?.value||this.setup.role};
+    Avatar.set((Avatar.index()+1)%Avatar.arts.length);
+    this.setup=s; this.showSetup(2);
+  },
+  companionAvatarSVG(){ return Avatar.svg(); },
+  // small avatar used in chat bubbles / typing indicator
+  themAvatar(){
+    if(this.profile?.persona==='pet'){
+      return `<span class="mini-avatar" style="background:linear-gradient(160deg,#FBE7DF,#F3CFC4)">
+        <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="50" cy="54" r="31" fill="#FFF6F0" stroke="#7A5A52" stroke-width="2.5"/>
+          <ellipse cx="38" cy="52" rx="3.6" ry="5.2" fill="#4A3733"/><ellipse cx="62" cy="52" rx="3.6" ry="5.2" fill="#4A3733"/>
+          <ellipse cx="29" cy="61" rx="5.5" ry="3.2" fill="#F0AFA6" opacity=".75"/>
+          <ellipse cx="71" cy="61" rx="5.5" ry="3.2" fill="#F0AFA6" opacity=".75"/>
+          <path d="M45 62 Q50 68 55 62" fill="none" stroke="#7A5A52" stroke-width="2.2" stroke-linecap="round"/>
+        </svg></span>`;
+    }
+    return `<span class="mini-avatar" style="background:${Avatar.current().bg}">${Avatar.svg()}</span>`;
+  },
 
   // ---------- chat ----------
   startChat(){
@@ -220,7 +268,7 @@ const App = {
   renderChat(){
     const msgs = this.chat.messages.map(m=>`
       <div class="msg ${m.role==='user'?'me':'them'}">
-        <div class="avatar">${m.role==='user'?'🙂':this.roleEmoji(this.profile?.role)}</div>
+        <div class="avatar">${m.role==='user'?'🙂':this.themAvatar()}</div>
         <div class="bubble">${m.image?'<img src="'+m.image+'" />':''}${m.content?this.esc(m.content).replace(/\n/g,'<br>'):''}</div>
       </div>`).join('');
     const pending = this.chat.image ? `<div class="img-preview" id="imgPreview"><img src="${this.chat.image}"><span onclick="App.removeImage()">✕</span></div>` : '';
@@ -232,7 +280,7 @@ const App = {
         </div>
         <div class="muted" style="margin-bottom:10px">${currentLang==='zh'?'可以只发图片、只打字，或图片加文字一起发～':'Send a photo, a message, or both together～'}</div>
         <div class="chat-log" id="chatLog">${msgs}</div>
-        <div id="chatBusy" class="msg them hidden"><div class="avatar">${this.roleEmoji(this.profile?.role)}</div>
+        <div id="chatBusy" class="msg them hidden"><div class="avatar">${this.themAvatar()}</div>
           <div class="bubble"><span class="typing-dots"><i></i><i></i><i></i></span></div></div>
         ${pending}
         <div class="chat-input ${this._voiceMode?'voice-mode':''}">
@@ -332,7 +380,7 @@ const App = {
     let live=null;
     if(log){
       live=document.createElement('div'); live.className='msg them';
-      live.innerHTML=`<div class="avatar">${this.roleEmoji(this.profile?.role)}</div><div class="bubble"><span class="streaming"></span></div>`;
+      live.innerHTML=`<div class="avatar">${this.themAvatar()}</div><div class="bubble"><span class="streaming"></span></div>`;
       log.appendChild(live); log.scrollTop=log.scrollHeight;
     }
     const apiMsgs=this.chat.messages.slice(-8).map(m=>({role:m.role, content:m.content}));
@@ -545,7 +593,7 @@ const App = {
         </div>
       </div>
       <div class="card">
-        <h3>${this.roleEmoji(this.profile?.role)} ${t('set_companion')}</h3>
+        <h3>${this.themAvatar()} ${t('set_companion')}</h3>
         <p>${this.esc(this.profile?.name||'')} · ${this.profile?.persona==='pet'?t('choose_pet'):t('choose_soul')}${this.profile?.role?' · '+tr('roles',this.profile.role):''}</p>
         <div class="row" style="margin-top:10px">
           <button class="btn ghost" style="font-size:13px" onclick="App.editCompanion()">${t('set_edit')}</button>
