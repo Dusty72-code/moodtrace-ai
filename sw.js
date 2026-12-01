@@ -1,4 +1,4 @@
-const CACHE = 'moodtrace-static-v2-dango';
+const CACHE = 'moodtrace-static-v4-fixface';
 const ASSETS = ['./','./index.html','./manifest.json','./css/style.css','./css/animations.css',
   './js/i18n.js','./js/store.js','./js/pet.js','./js/voice.js','./js/app.js',
   './icons/icon-192.png','./icons/icon-512.png'];
