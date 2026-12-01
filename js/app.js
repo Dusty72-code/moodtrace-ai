@@ -149,6 +149,16 @@ const App = {
   },
 
   esc(s){ return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); },
+  // strip any bracketed action / stage direction the model may still emit
+  cleanText(s){
+    if(!s) return '';
+    return String(s)
+      .replace(/[（(][^）)]{0,40}[）)]/g,'')
+      .replace(/\*[^*\n]{1,40}\*/g,'')
+      .replace(/【[^】]*(?:动作|描写|提示)】/g,'')
+      .replace(/^\s*[-—]+.*$/gm,'')
+      .replace(/\n{3,}/g,'\n\n').trim();
+  },
 
   // ---------- home ----------
   go(view){
@@ -222,17 +232,21 @@ const App = {
         </div>
         <div class="muted" style="margin-bottom:10px">${currentLang==='zh'?'可以只发图片、只打字，或图片加文字一起发～':'Send a photo, a message, or both together～'}</div>
         <div class="chat-log" id="chatLog">${msgs}</div>
-        <div id="chatBusy" class="center hidden"><span class="spinner"></span> ${t('loading')}</div>
+        <div id="chatBusy" class="msg them hidden"><div class="avatar">${this.roleEmoji(this.profile?.role)}</div>
+          <div class="bubble"><span class="typing-dots"><i></i><i></i><i></i></span></div></div>
         ${pending}
-        <div class="chat-input">
-          <button class="icon-btn" id="micBtn" onclick="App.toggleVoice()" title="${t('chat_mic')}">🎤</button>
-          <input type="text" id="chatText" placeholder="${t('chat_placeholder')}" onkeydown="if(event.key==='Enter')App.sendText()">
-          <button class="icon-btn" onclick="App.sendText()">➤</button>
+        <div class="chat-input ${this._voiceMode?'voice-mode':''}">
+          <button class="icon-btn ${this._voiceMode?'rec':''}" id="micBtn" onclick="App.toggleVoiceMode()" title="${this._voiceMode?(currentLang==='zh'?'切回打字':'Switch to typing'):(currentLang==='zh'?'切换成语音':'Switch to voice')}">${this._voiceMode?'⌨️':'🎤'}</button>
+          ${this._voiceMode
+            ? `<button class="hold-talk" id="holdTalk">${this._recording?(currentLang==='zh'?'在听…松开发送':'Listening… release to send'):(currentLang==='zh'?'长按说话':'Hold to talk')}</button>`
+            : `<input type="text" id="chatText" placeholder="${t('chat_placeholder')}" onkeydown="if(event.key==='Enter')App.sendText()">
+               <button class="icon-btn" onclick="App.sendText()">➤</button>`}
         </div>
         <button class="btn primary block" style="margin-top:10px" onclick="App.finishChat()">✉️ ${t('chat_finish')}</button>
         <div class="center muted" style="font-size:11px;margin-top:6px">${t('chat_finish_hint')}</div>
       </div>`);
     const log=document.getElementById('chatLog'); if(log) log.scrollTop=log.scrollHeight;
+    if(this._voiceMode) this.bindHoldTalk();
   },
   onImage(e){
     const f=e.target.files && e.target.files[0]; if(!f) return;
@@ -257,16 +271,48 @@ const App = {
     e.target.value='';
   },
   removeImage(){ this.chat.image=null; const inp=document.getElementById('chatText'); const typed=inp?inp.value:''; this.renderChat(); const ni=document.getElementById('chatText'); if(ni) ni.value=typed; },
-  toggleVoice(){
-    const btn=document.getElementById('micBtn'); if(!btn) return;
-    if(this._recording){ Voice.stop(); this._recording=false; btn.classList.remove('rec'); btn.textContent='🎤'; return; }
-    if(!Voice.supported()){ this.toast(t('chat_voice_unsupported')); return; }
-    this._recording=true; btn.classList.add('rec'); btn.textContent='⏹';
-    const inp=document.getElementById('chatText');
-    Voice.start((txt,finalish)=>{ if(inp) inp.value=txt; },
-      (finalText,err)=>{ this._recording=false; const b=document.getElementById('micBtn'); if(b){b.classList.remove('rec');b.textContent='🎤';}
-        if(finalText && inp) inp.value=finalText;
-        if(err && finalText===undefined) this.toast(t('chat_voice_unsupported')); });
+  toggleVoiceMode(){
+    this._voiceMode=!this._voiceMode;
+    this._recording=false;
+    this.renderChat();
+    if(this._voiceMode){
+      if(!Voice.supported()) this.toast(t('chat_voice_unsupported'));
+      this.bindHoldTalk();
+    }
+  },
+  bindHoldTalk(){
+    const btn=document.getElementById('holdTalk'); if(!btn) return;
+    let transcript='';
+    const start=(e)=>{
+      e.preventDefault(); e.stopPropagation();
+      if(this._recording) return;
+      if(!Voice.supported()){ this.toast(t('chat_voice_unsupported')); return; }
+      this._recording=true; transcript='';
+      btn.classList.add('rec');
+      btn.textContent=currentLang==='zh'?'在听…松开发送':'Listening… release to send';
+      Voice.start((txt)=>{ transcript=txt||''; },
+        (finalText)=>{
+          this._recording=false;
+          const b=document.getElementById('holdTalk');
+          if(b){ b.classList.remove('rec'); b.textContent=currentLang==='zh'?'长按说话':'Hold to talk'; }
+          const said=(finalText||transcript||'').trim();
+          if(said) this.sendVoiceText(said);
+        });
+    };
+    const end=(e)=>{ if(e){e.preventDefault();e.stopPropagation();} if(this._recording) Voice.stop(); };
+    btn.addEventListener('pointerdown',start);
+    btn.addEventListener('pointerup',end);
+    btn.addEventListener('pointercancel',end);
+    // prevent the click that follows a touch from doing anything
+    btn.addEventListener('click',e=>e.preventDefault());
+  },
+  async sendVoiceText(said){
+    const img=this.chat.image;
+    const userMsg={role:'user',content:said,image:img};
+    this.chat.messages.push(userMsg);
+    this.chat.image=null;
+    this.renderChat();
+    await this.askAI();
   },
   async sendText(){
     const inp=document.getElementById('chatText'); const text=(inp?.value||'').trim();
@@ -281,62 +327,90 @@ const App = {
   },
   async askAI(){
     const busy=document.getElementById('chatBusy'); if(busy) busy.classList.remove('hidden');
+    const log=document.getElementById('chatLog');
+    // a temporary bubble that fills up as words stream in
+    let live=null;
+    if(log){
+      live=document.createElement('div'); live.className='msg them';
+      live.innerHTML=`<div class="avatar">${this.roleEmoji(this.profile?.role)}</div><div class="bubble"><span class="streaming"></span></div>`;
+      log.appendChild(live); log.scrollTop=log.scrollHeight;
+    }
     const apiMsgs=this.chat.messages.slice(-8).map(m=>({role:m.role, content:m.content}));
     const image=this.chat.messages.find(m=>m.image)?.image || null;
     try{
-      const reply=await Store.chat(apiMsgs,'chat',image);
-      this.chat.messages.push({role:'assistant', content:reply});
+      const reply=await Store.chat(apiMsgs,'chat',image,(partial)=>{
+        if(busy) busy.classList.add('hidden');
+        if(live){ live.querySelector('.bubble').textContent=this.cleanText(partial)||'…'; if(log) log.scrollTop=log.scrollHeight; }
+      });
+      this.chat.messages.push({role:'assistant', content:this.cleanText(reply)|| (currentLang==='zh'?'嗯嗯，我在听。':'Mm, I\'m here.')});
     }catch(e){
-      this.chat.messages.push({role:'assistant', content: currentLang==='zh'?'（我这边信号不太好，再说一次？）':'(I lost my signal — say that again?)'});
+      this.chat.messages.push({role:'assistant', content: currentLang==='zh'?'信号不太好，再说一次？':'Lost signal — say that again?'});
       if(String(e).includes('no_key')) this.toast(t('set_api_no'));
     }
+    if(busy) busy.classList.add('hidden');
     this.renderChat();
   },
   async finishChat(){
     if(this.chat.messages.filter(m=>m.role==='user').length===0){ this.toast(currentLang==='zh'?'先和我说说话吧～':'Talk to me first～'); return; }
-    const busy=document.getElementById('chatBusy'); if(busy) busy.classList.remove('hidden');
     const convo=this.chat.messages.map(m=>`${m.role==='user'?(currentLang==='zh'?'我':'User'):(this.profile?.name||'伙伴')}: ${m.content}`).join('\n');
     const img=this.chat.messages.find(m=>m.image)?.image || null;
+    // immediate feedback: show the letter paper being written
+    this.setView(`<div class="letter paw-letter">
+        <h2>💌 ${t('letter_title')}</h2>
+        <div class="body" id="letterLive" style="min-height:90px"><span class="typing-dots"><i></i><i></i><i></i></span></div>
+      </div>
+      <div class="center muted" style="margin-top:12px">${currentLang==='zh'?'正在给你写信，写完会自动收好～':'Writing your letter — it will be saved automatically'}</div>`);
     try{
-      const letter=await Store.chat([{role:'user', content:convo}],'report');
+      const letter=await Store.chat([{role:'user', content:convo}],'report',null,(partial)=>{
+        const el=document.getElementById('letterLive');
+        if(el){
+          const visible=partial.replace(/【(?:标签|TAGS|分数|SCORE)】[^\n]*/gi,'').replace(/【(?:信|LETTER)】/gi,'').trim();
+          el.textContent=this.cleanText(visible)||'…';
+        }
+      });
       this.pendingLog={letter, conversation:this.chat.messages.slice(), image:img};
-      this.showLetter(letter);
+      this._parsed=this.parseLetter(letter);
+      await this.saveLetter(true);   // auto-save, no confirmation step
     }catch(e){
-      this.toast(t('error'));
+      this.toast(t('error')); this.renderChat();
     }
   },
   parseLetter(raw){
     let tags=[], score=3;
-    const tm=raw.match(/【(?:标签|TAGS)】\s*([^\n]+)/i); if(tm) tags=tm[1].split(/[｜|]/).map(x=>x.trim()).filter(Boolean);
+    const tm=raw.match(/【(?:标签|TAGS)】\s*([^\n]+)/i); if(tm) tags=tm[1].split(/[｜|]/).map(x=>this.cleanText(x)).filter(Boolean);
     const sm=raw.match(/【(?:分数|SCORE)】\s*([1-5])/i); if(sm) score=parseInt(sm[1]);
-    const body=raw.replace(/【(?:标签|TAGS|分数|SCORE)】[^\n]*/gi,'').replace(/【(?:信|LETTER)】/gi,'').trim();
+    let body=raw.replace(/【(?:标签|TAGS|分数|SCORE)】[^\n]*/gi,'').replace(/【(?:信|LETTER)】/gi,'').trim();
+    body=this.cleanText(body);
     if(!tags.length) tags=[currentLang==='zh'?'平静':'Calm'];
-    return {body:body||raw, tags:tags.slice(0,3), score:score||3};
+    return {body:body||this.cleanText(raw), tags:tags.slice(0,3), score:score||3};
   },
-  showLetter(raw){
-    const p=this.parseLetter(raw); this._parsed=p;
+  async saveLetter(auto){
+    const p=this._parsed || this.parseLetter(this.pendingLog?.letter||'');
+    const pl=this.pendingLog||{};
+    const entry={
+      text: pl.conversation?.filter(m=>m.role==='user').map(m=>m.content).join(' ') || '',
+      conversation:(pl.conversation||[]).map(m=>({role:m.role,content:m.role==='assistant'?this.cleanText(m.content):m.content,image:m.image||null})),
+      image: pl.image, tags:p.tags, score:p.score, letter:p.body,
+      companion:this.profile?.name||'', lang:currentLang, created_at:new Date().toISOString()
+    };
+    await Store.addLog(entry);
+    this._parsed=p;
+    this.chat={active:false,image:null,messages:[],finished:false};
+    this.toast(t('letter_saved'));
+    this.showLetterSaved(p);
+  },
+  showLetterSaved(p){
     this.setView(`
-      <div class="letter">
+      <div class="letter paw-letter">
         <h2>💌 ${t('letter_title')}</h2>
         <div class="body">${this.esc(p.body)}</div>
         <div class="divider"></div>
         <div><b>${t('letter_tags')}</b><div>${p.tags.map(x=>`<span class="tag">${this.esc(x)}</span>`).join('')}</div></div>
         <div style="margin-top:12px"><b>${t('letter_score')}</b> <span class="score-big">${p.score}</span><span class="muted"> / 5 · ${t('mood_labels')[p.score]}</span></div>
       </div>
-      <button class="btn primary block big" style="margin-top:16px" onclick="App.saveLetter()">${t('save_log')}</button>`);
-  },
-  async saveLetter(){
-    const p=this._parsed, pl=this.pendingLog||{};
-    const entry={
-      text: pl.conversation?.filter(m=>m.role==='user').map(m=>m.content).join(' ') || '',
-      conversation:(pl.conversation||[]).map(m=>({role:m.role,content:m.content,image:m.image||null})),
-      image: pl.image, tags:p.tags, score:p.score, letter:p.body,
-      companion:this.profile?.name||'', lang:currentLang, created_at:new Date().toISOString()
-    };
-    await Store.addLog(entry);
-    this.chat={active:false,image:null,messages:[],finished:false};
-    this.toast(t('letter_saved'));
-    this.go('calendar');
+      <div class="center muted" style="margin-top:12px">✓ ${currentLang==='zh'?'已经自动收进日历了':'Already saved to your calendar'}</div>
+      <button class="btn primary block big" style="margin-top:12px" onclick="App.go('calendar')">📅 ${currentLang==='zh'?'去日历看看':'View calendar'}</button>
+      <button class="btn ghost block" style="margin-top:8px" onclick="App.go('home')">${currentLang==='zh'?'回到首页':'Back home'}</button>`);
   },
 
   // ---------- calendar ----------
@@ -383,7 +457,7 @@ const App = {
           ${lg.image?`<div class="detail-section"><b>${t('cal_image')}</b><br><img src="${lg.image}" style="max-width:100%;border-radius:14px;margin-top:8px"></div>`:`<p class="muted">${t('cal_no_image')}</p>`}
           ${(lg.tags||[]).length?`<div>${lg.tags.map(x=>`<span class="tag">${this.esc(x)}</span>`).join('')}</div>`:''}
           <div class="detail-section"><b>${t('cal_analysis')}</b>
-            <div class="letter" style="margin-top:8px"><div class="body">${this.esc(lg.letter||lg.text||'')}</div></div></div>
+            <div class="letter paw-letter" style="margin-top:8px"><div class="body">${this.esc(this.cleanText(lg.letter||lg.text||''))}</div></div></div>
           ${(lg.conversation||[]).length?`<div class="detail-section"><b>${t('cal_chat')}</b><div style="margin-top:8px">${conv}</div></div>`:''}
           <button class="btn ghost" style="margin-top:10px;font-size:13px" onclick="App.delLog('${lg.id}','${ds}')">🗑 ${currentLang==='zh'?'删除这天记录':'Delete this record'}</button>
         </div>`).join('')}`);
@@ -495,6 +569,11 @@ const App = {
           <button class="btn ghost" style="font-size:13px" onclick="App.exportData()">${t('set_export')}</button>
           <button class="btn ghost" style="font-size:13px" onclick="App.confirmClear()">${t('set_clear')}</button></div>
       </div>
+      <div class="card" style="border-color:var(--rose)">
+        <h3>🔄 ${currentLang==='zh'?'回到最开始':'Start over'}</h3>
+        <p class="muted">${currentLang==='zh'?'清空伙伴设定和所有记录，回到最初选择「小宠物 / 同行伙伴」的界面。':'Reset your companion and all records, back to the very first choice screen.'}</p>
+        <button class="btn primary block" style="margin-top:10px" onclick="App.confirmResetAll()">${currentLang==='zh'?'重新选择伙伴（回到最开始）':'Choose companion again (start over)'}</button>
+      </div>
       <div class="soft center"><p>${t('install_hint')}</p></div>`);
   },
   setLanguage(l){ setLang(l); this.renderShell(); this.go(this.view); },
@@ -519,7 +598,29 @@ const App = {
         <button class="btn ghost" onclick="App.go('settings')">${t('set_cancel')}</button>
         <button class="btn primary" onclick="App.doClear()">${t('set_confirm')}</button></div></div>`); }
   },
-  async doClear(){ await Store.clearLogs(); for(const r of [...(Store.reports||[])]) await Store.deleteReport(r.id); this.toast(t('ok')); this.go('settings'); }
+  async doClear(){ await Store.clearLogs(); for(const r of [...(Store.reports||[])]) await Store.deleteReport(r.id); this.toast(t('ok')); this.go('settings'); },
+  confirmResetAll(){
+    const msg=currentLang==='zh'?'确定回到最开始吗？伙伴设定和所有记录都会清空。':'Reset everything? Companion and all records will be cleared.';
+    if(!confirm(msg)) return;
+    this.setView(`<div class="card center"><h3>🔄 ${currentLang==='zh'?'回到最开始':'Start over'}</h3>
+      <p>${msg}</p>
+      <div class="row" style="justify-content:center;margin-top:14px">
+        <button class="btn ghost" onclick="App.go('settings')">${t('set_cancel')}</button>
+        <button class="btn primary" onclick="App.doResetAll()">${currentLang==='zh'?'确定':'Confirm'}</button></div></div>`);
+  },
+  async doResetAll(){
+    try{
+      await Store.clearLogs();
+      for(const r of [...(Store.reports||[])]) await Store.deleteReport(r.id);
+      await Store.saveProfile(null);
+      this.profile=null; this.view='home';
+      this.setup={persona:'pet',name:'',traits:[],role:''};
+      this._voiceMode=false;
+      this.renderShell();
+      this.showSetup(1);
+      this.toast(currentLang==='zh'?'回到最开始啦':'Back to the start');
+    }catch(e){ this.toast(t('error')); }
+  }
 };
 
 window.addEventListener('DOMContentLoaded', ()=>App.init());
