@@ -102,7 +102,8 @@ p{margin:6px 0;color:var(--muted);font-size:14px;}
 #petSvg.face-sleep .eye-open,#petSvg.face-sleep .mouth-normal{opacity:0;}
 #petSvg.face-sleep .eye-closed,#petSvg.face-sleep .zzz{opacity:1;}
 #petSvg.face-dizzy .eye-open,#petSvg.face-dizzy .mouth-normal{opacity:0;}
-#petSvg.face-dizzy .eye-closed,#petSvg.face-dizzy .dizzy,#petSvg.face-dizzy .mouth-o{opacity:1;}
+#petSvg.face-dizzy .eye-closed{opacity:0;}
+#petSvg.face-dizzy .dizzy,#petSvg.face-dizzy .mouth-o{opacity:1;}
 #petSvg.face-wink .eye-open,#petSvg.face-wink .mouth-normal{opacity:0;}
 #petSvg.face-wink .eye-wink,#petSvg.face-wink .mouth-smile{opacity:1;}
 #petSvg.face-surprised .mouth-normal{opacity:0;}
@@ -161,6 +162,7 @@ p{margin:6px 0;color:var(--muted);font-size:14px;}
   background:var(--rose);color:#5A403B;font-size:15px;font-weight:600;
   touch-action:none;user-select:none;-webkit-user-select:none;transition:background .2s;}
 .hold-talk.rec{background:#E9B8B0;border-color:var(--rose-d);animation:pulse 1s infinite;}
+.hold-talk.busy{background:var(--oat);border-color:var(--line);color:#8A7368;animation:none;}
 .chat-input.voice-mode{gap:10px;}
 .tag{display:inline-block;background:var(--oat);color:#6B5B52;border-radius:999px;
   padding:5px 13px;font-size:12px;margin:4px 6px 4px 0;}
