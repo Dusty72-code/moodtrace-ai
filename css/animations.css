@@ -1,0 +1,29 @@
+/* Hatching effect + ambient motion */
+.egg-shell{transform-origin:center bottom;animation:eggWobble 2.2s ease-in-out infinite;}
+.egg-shell.cracking{animation:eggCrack .9s ease forwards;}
+@keyframes eggWobble{0%,100%{transform:rotate(0);}25%{transform:rotate(-5deg);}75%{transform:rotate(5deg);}}
+@keyframes eggCrack{0%{transform:rotate(0) scale(1);}30%{transform:rotate(-8deg) scale(1.05);}
+  55%{transform:rotate(8deg) scale(1.05);}100%{transform:rotate(0) scale(1.18);opacity:0;}}
+
+.hatch-flash{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,#fff 0%,rgba(255,235,225,.8) 40%,transparent 70%);
+  opacity:0;pointer-events:none;}
+.hatch-flash.go{animation:flash .9s ease forwards;}
+@keyframes flash{0%{opacity:0;transform:scale(.3);}40%{opacity:1;}100%{opacity:0;transform:scale(1.6);}}
+
+.hatch-pet{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(0);opacity:0;font-size:80px;}
+.hatch-pet.go{animation:petOut 1s .35s cubic-bezier(.2,1.4,.4,1) forwards;}
+@keyframes petOut{0%{transform:translate(-50%,-50%) scale(0) rotate(-20deg);opacity:0;}
+  100%{transform:translate(-50%,-58%) scale(1) rotate(0);opacity:1;}}
+
+.spark{position:absolute;width:8px;height:8px;background:var(--rose-d);border-radius:50%;opacity:0;}
+.spark.go{animation:sparkFly 1s ease-out forwards;}
+@keyframes sparkFly{0%{opacity:1;transform:translate(0,0) scale(1);}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(0);}}
+
+/* Companion (human) home — elegant, no cartoon animation */
+.companion-portrait{width:150px;height:150px;border-radius:50%;margin:26px auto;
+  background:linear-gradient(160deg,#EDE3D8,#D9C9BE);display:flex;align-items:center;justify-content:center;
+  font-size:64px;box-shadow:var(--shadow);border:5px solid #fff;}
+.companion-quote{font-size:16px;line-height:1.9;color:#6B5B52;text-align:center;padding:0 12px;font-style:italic;}
+
+.ambient-leaf{position:absolute;animation:floaty 6s ease-in-out infinite;}
+@keyframes floaty{0%,100%{transform:translateY(0) rotate(0);}50%{transform:translateY(-10px) rotate(8deg);}}

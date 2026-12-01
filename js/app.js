@@ -1,0 +1,494 @@
+/* MoodTrace AI v2 — main app */
+const App = {
+  profile: null,
+  view: 'home',
+  chat: { active:false, image:null, messages:[], finished:false },
+  calDate: new Date(),
+
+  async init(){
+    document.documentElement.lang = currentLang;
+    await Store.init();
+    this.profile = Store.profile;
+    this.renderShell();
+    if(!this.profile || !this.profile.ready){
+      this.showSetup();
+    } else {
+      this.go('home');
+    }
+    if('serviceWorker' in navigator){ navigator.serviceWorker.register(new URL('sw.js', document.baseURI).toString()).catch(()=>{}); }
+  },
+
+  renderShell(){
+    document.getElementById('app').innerHTML = `
+      <div class="topbar">
+        <div class="brand"><span class="dot">🌿</span><span>${t('app_name')}</span></div>
+        <button class="lang-toggle" onclick="App.toggleLang()">${currentLang==='zh'?'EN':'中'}</button>
+      </div>
+      <div id="view"></div>
+      <div class="bottom-nav" id="nav"></div>
+      <div id="toast"></div>`;
+    this.renderNav();
+  },
+  renderNav(){
+    const items = [
+      ['home','🏠','nav_home'],['calendar','📅','nav_calendar'],
+      ['journal','📖','nav_journal'],['weekly','📈','nav_weekly'],['settings','⚙️','nav_settings'],
+    ];
+    document.getElementById('nav').innerHTML = items.map(([v,ico,label])=>`
+      <div class="nav-item ${this.view===v?'active':''}" onclick="App.go('${v}')">
+        <span class="ni">${ico}</span><span>${t(label)}</span></div>`).join('');
+  },
+  setView(html){
+    document.getElementById('view').innerHTML = html;
+    window.scrollTo(0,0);
+    this.renderNav();
+  },
+  toast(msg){
+    const el=document.getElementById('toast'); el.textContent=msg; el.className='toast';
+    clearTimeout(this._toastT); this._toastT=setTimeout(()=>el.className='toast hidden',2200);
+  },
+  toggleLang(){
+    setLang(currentLang==='zh'?'en':'zh');
+    this.renderShell();
+    if(!this.profile || !this.profile.ready) this.showSetup();
+    else this.go(this.view);
+  },
+
+  // ---------- identity setup ----------
+  setup: { persona:'pet', name:'', traits:[], role:'' },
+  showSetup(step){
+    step = step || 1;
+    this._setupStep = step;
+    const s = this.setup;
+    if(step===1){
+      this.setView(`
+        <div class="setup-hero"><h1>${t('welcome_title')}</h1><p>${t('welcome_sub')}</p></div>
+        <div class="choice-grid">
+          <div class="choice ${s.persona==='pet'?'sel':''}" onclick="App.pickPersona('pet')">
+            <div class="ico">🐾</div><b>${t('choose_pet')}</b><span>${t('choose_pet_desc')}</span></div>
+          <div class="choice ${s.persona==='soulmate'?'sel':''}" onclick="App.pickPersona('soulmate')">
+            <div class="ico">💛</div><b>${t('choose_soul')}</b><span>${t('choose_soul_desc')}</span></div>
+        </div>
+        <button class="btn primary block big" onclick="App.setupStep(2)">${t('start_btn')} →</button>`);
+    } else if(step===2){
+      const isPet = s.persona==='pet';
+      const traitKeys = isPet
+        ? ['gentle','lively','clingy','shy','witty','playful','soft','calm']
+        : ['gentle','caring','sunny','mature','witty','calm','loyal','soft'];
+      this.setView(`
+        <div class="setup-hero"><h1>${isPet?'🥚':t('choose_soul')}</h1>
+          <p>${isPet?t('hatch_hint'):t('welcome_sub')}</p></div>
+        ${isPet?`<div class="egg-wrap" id="eggWrap" onclick="App.hatch()">
+          <svg class="egg-shell" id="eggShell" viewBox="0 0 200 200" width="100%" height="100%">
+            <ellipse cx="100" cy="108" rx="66" ry="82" fill="#F3EDE4" stroke="#D8C7BA" stroke-width="3"/>
+            <path d="M60 96 Q78 84 92 100 Q108 116 124 100 Q140 86 152 98" fill="none" stroke="#C9988F" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="82" cy="130" r="5" fill="#E8D5D2"/><circle cx="116" cy="130" r="5" fill="#E8D5D2"/>
+          </svg>
+          <div class="hatch-flash" id="hatchFlash"></div>
+          <div class="hatch-pet" id="hatchPet">🐱</div>
+        </div>`:`<div class="companion-portrait">💛</div>`}
+        <div class="card">
+          <div class="field"><label>${t('setup_name')}</label>
+            <input type="text" id="setupName" placeholder="${t('setup_name_ph')}" value="${this.esc(s.name)}"></div>
+          <div class="field"><label>${isPet?t('setup_traits_pet'):t('setup_traits_soul')}</label>
+            <div class="chips">${traitKeys.map(k=>`<div class="chip ${s.traits.includes(k)?'sel':''}" onclick="App.toggleTrait('${k}',this)">${tr('traits',k)}</div>`).join('')}</div></div>
+          ${isPet?'':`<div class="field"><label>${t('setup_role')}</label>
+            <select class="select" id="setupRole">${['','pet','brother','sister','older_sister','boyfriend','girlfriend','bestie','friend'].map(r=>`<option value="${r}" ${s.role===r?'selected':''}>${r?tr('roles',r):t('role_none')}</option>`).join('')}</select></div>`}
+        </div>
+        <button class="btn primary block big" onclick="App.finishSetup()">${t('start_btn')} →</button>
+        <div class="center" style="margin-top:12px"><span class="muted" onclick="App.finishSetup(true)" style="text-decoration:underline;cursor:pointer">${t('skip')}</span></div>`);
+    }
+  },
+  pickPersona(p){
+    this.setup.persona = p;
+    document.querySelectorAll('.choice').forEach((el,i)=>el.classList.toggle('sel', (i===0&&p==='pet')||(i===1&&p==='soulmate')));
+  },
+  toggleTrait(k, el){
+    const i=this.setup.traits.indexOf(k);
+    if(i>=0){this.setup.traits.splice(i,1);el.classList.remove('sel');}
+    else{this.setup.traits.push(k);el.classList.add('sel');}
+  },
+  hatch(){
+    const shell=document.getElementById('eggShell'), flash=document.getElementById('hatchFlash'), pet=document.getElementById('hatchPet');
+    if(!shell||shell.classList.contains('cracking')) return;
+    shell.classList.add('cracking'); flash.classList.add('go'); pet.classList.add('go');
+    for(let i=0;i<10;i++){
+      const sp=document.createElement('div'); sp.className='spark';
+      const a=Math.random()*Math.PI*2, d=60+Math.random()*70;
+      sp.style.setProperty('--dx',Math.cos(a)*d+'px'); sp.style.setProperty('--dy',Math.sin(a)*d+'px');
+      sp.style.left='96px'; sp.style.top='100px'; sp.classList.add('go');
+      document.getElementById('eggWrap').appendChild(sp);
+    }
+  },
+  setupStep(n){ this.showSetup(n); },
+  async finishSetup(skip){
+    const nameEl=document.getElementById('setupName');
+    if(nameEl) this.setup.name = nameEl.value.trim();
+    const roleEl=document.getElementById('setupRole');
+    if(roleEl) this.setup.role = roleEl.value;
+    if(skip && !this.setup.name){
+      this.setup.name = this.setup.persona==='pet' ? (currentLang==='zh'?'小伴':'Buddy') : (currentLang==='zh'?'小砚':'Sam');
+    }
+    const profile = {
+      ready:true, persona:this.setup.persona, name:this.setup.name || (currentLang==='zh'?'小伴':'Buddy'),
+      role:this.setup.role, traits:this.setup.traits.length?this.setup.traits:['gentle'],
+      created_at:new Date().toISOString()
+    };
+    await Store.saveProfile(profile);
+    this.profile = profile;
+    this.toast(t('welcome_title'));
+    this.go('home');
+  },
+
+  esc(s){ return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); },
+
+  // ---------- home ----------
+  go(view){
+    this.view = view;
+    if(view==='home') this.renderHome();
+    else if(view==='calendar') this.renderCalendar();
+    else if(view==='journal') this.renderJournal();
+    else if(view==='weekly') this.renderWeekly();
+    else if(view==='settings') this.renderSettings();
+  },
+  renderHome(){
+    const p=this.profile||{}, isPet=(p.persona==='pet');
+    const count=(Store.logs||[]).length;
+    const stage = isPet ? `
+      <div class="pet-stage">
+        <div class="deco"><div class="sun"></div><div class="cloud c1"></div><div class="cloud c2"></div><span class="plant ambient-leaf">🌿</span></div>
+        <div class="pet-bubble" id="petBubble">${t('pet_mood_idle')}</div>
+        <div class="pet-svg-holder" id="petHolder"></div>
+      </div>` : `
+      <div class="pet-stage" style="display:flex;flex-direction:column;justify-content:center;">
+        <div class="companion-portrait">${this.roleEmoji(p.role)}</div>
+        <div class="companion-quote">${currentLang==='zh'?'我在这里，想说的时候随时来找我。':'I\'m here whenever you feel like talking.'}</div>
+      </div>`;
+    this.setView(`
+      ${stage}
+      <div class="soft center">
+        <h2>${t('home_hello')}</h2>
+        <p>${count? `${currentLang==='zh'?'你已经记录了':'You have recorded'} ${count} ${currentLang==='zh'?'段日子':'days'} · ${this.esc(p.name||'')} ${currentLang==='zh'?'一直陪着你':'is always with you'}` : t('home_no_record')}</p>
+      </div>
+      <button class="btn primary block big" onclick="App.startChat()">💬 ${t('btn_record')}</button>`);
+    if(isPet){
+      const holder=document.getElementById('petHolder');
+      if(holder){ Pet.mount(holder); const b=document.getElementById('petBubble');
+        const moods=[t('pet_mood_idle'),t('pet_mood_happy'), currentLang==='zh'?'要不要一起玩呀？':'Wanna play?', currentLang==='zh'?'你今天看起来不错！':'You look great today!'];
+        this._bubbleT=setInterval(()=>{ if(b) b.textContent=moods[Math.floor(Math.random()*moods.length)]; }, 5000);
+      }
+    } else { clearInterval(this._bubbleT); }
+  },
+  roleEmoji(role){
+    return ({pet:'🐾',brother:'👦',sister:'👧',older_sister:'👩',boyfriend:'👨',girlfriend:'👩',bestie:'👭',friend:'🧑'})[role]||'💛';
+  },
+
+  // ---------- chat ----------
+  startChat(){
+    if(!Store.getConfig().api_key){ this.toast(t('set_api_no')); this.go('settings'); return; }
+    this.chat = { active:true, image:null, messages:[], finished:false };
+    this.renderChat();
+  },
+  renderChat(){
+    const msgs = this.chat.messages.map(m=>`
+      <div class="msg ${m.role==='user'?'me':'them'}">
+        <div class="avatar">${m.role==='user'?'🙂':this.roleEmoji(this.profile?.role)}</div>
+        <div class="bubble">${m.image?'<img src="'+m.image+'" />':''}${this.esc(m.content).replace(/\n/g,'<br>')}</div>
+      </div>`).join('');
+    this.setView(`
+      <div class="chat-wrap">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <h2 style="margin:0">${t('chat_title')} · ${this.esc(this.profile?.name||'')}</h2>
+          <label class="icon-btn" title="${t('chat_upload')}">📎<input type="file" accept="image/*" style="display:none" onchange="App.onImage(event)"></label>
+        </div>
+        <div class="muted" style="margin-bottom:10px">${t('chat_tip')}</div>
+        <div class="chat-log" id="chatLog">${msgs}</div>
+        <div id="chatBusy" class="center hidden"><span class="spinner"></span> ${t('loading')}</div>
+        <div class="chat-input">
+          <button class="icon-btn" id="micBtn" onmousedown="App.startVoice()" onmouseup="App.stopVoice()" ontouchstart="App.startVoice(event)" ontouchend="App.stopVoice(event)">🎤</button>
+          <input type="text" id="chatText" placeholder="${t('chat_placeholder')}" onkeydown="if(event.key==='Enter')App.sendText()">
+          <button class="icon-btn" onclick="App.sendText()">➤</button>
+        </div>
+        <button class="btn primary block" style="margin-top:10px" onclick="App.finishChat()">✉️ ${t('chat_finish')}</button>
+        <div class="center muted" style="font-size:11px;margin-top:6px">${t('chat_finish_hint')}</div>
+      </div>`);
+    const log=document.getElementById('chatLog'); if(log) log.scrollTop=log.scrollHeight;
+  },
+  onImage(e){
+    const f=e.target.files[0]; if(!f) return;
+    const r=new FileReader();
+    r.onload=()=>{
+      const img=new Image();
+      img.onload=()=>{
+        const c=document.createElement('canvas'); const scale=Math.min(1,900/Math.max(img.width,img.height));
+        c.width=img.width*scale; c.height=img.height*scale;
+        c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+        this.chat.image=c.toDataURL('image/jpeg',.82);
+        this.toast(currentLang==='zh'?'照片收好啦':'Photo added');
+      };
+      img.src=r.result;
+    };
+    r.readAsDataURL(f);
+  },
+  startVoice(ev){
+    if(ev) ev.preventDefault();
+    const btn=document.getElementById('micBtn'); if(btn) btn.classList.add('rec');
+    const inp=document.getElementById('chatText');
+    Voice.start((txt)=>{ if(inp) inp.value=txt; }, ()=>{ if(btn) btn.classList.remove('rec'); });
+  },
+  stopVoice(){ Voice.stop(); const btn=document.getElementById('micBtn'); if(btn) btn.classList.remove('rec'); },
+  async sendText(){
+    const inp=document.getElementById('chatText'); const text=(inp?.value||'').trim();
+    if(!text && !this.chat.image) return;
+    if(inp) inp.value='';
+    const userMsg={role:'user', content:text||(currentLang==='zh'?'（一张照片）':'(a photo)'), image:this.chat.image};
+    this.chat.messages.push(userMsg);
+    const sentImage=this.chat.image; this.chat.image=null;
+    this.renderChat();
+    await this.askAI();
+  },
+  async askAI(){
+    const busy=document.getElementById('chatBusy'); if(busy) busy.classList.remove('hidden');
+    const apiMsgs=this.chat.messages.slice(-8).map(m=>({role:m.role, content:m.content}));
+    const image=this.chat.messages.find(m=>m.image)?.image || null;
+    try{
+      const reply=await Store.chat(apiMsgs,'chat',image);
+      this.chat.messages.push({role:'assistant', content:reply});
+    }catch(e){
+      this.chat.messages.push({role:'assistant', content: currentLang==='zh'?'（我这边信号不太好，再说一次？）':'(I lost my signal — say that again?)'});
+      if(String(e).includes('no_key')) this.toast(t('set_api_no'));
+    }
+    this.renderChat();
+  },
+  async finishChat(){
+    if(this.chat.messages.filter(m=>m.role==='user').length===0){ this.toast(currentLang==='zh'?'先和我说说话吧～':'Talk to me first～'); return; }
+    const busy=document.getElementById('chatBusy'); if(busy) busy.classList.remove('hidden');
+    const convo=this.chat.messages.map(m=>`${m.role==='user'?(currentLang==='zh'?'我':'User'):(this.profile?.name||'伙伴')}: ${m.content}`).join('\n');
+    const img=this.chat.messages.find(m=>m.image)?.image || null;
+    try{
+      const letter=await Store.chat([{role:'user', content:convo}],'report');
+      this.pendingLog={letter, conversation:this.chat.messages.slice(), image:img};
+      this.showLetter(letter);
+    }catch(e){
+      this.toast(t('error'));
+    }
+  },
+  parseLetter(raw){
+    let tags=[], score=3;
+    const tm=raw.match(/【(?:标签|TAGS)】\s*([^\n]+)/i); if(tm) tags=tm[1].split(/[｜|]/).map(x=>x.trim()).filter(Boolean);
+    const sm=raw.match(/【(?:分数|SCORE)】\s*([1-5])/i); if(sm) score=parseInt(sm[1]);
+    const body=raw.replace(/【(?:标签|TAGS|分数|SCORE)】[^\n]*/gi,'').replace(/【(?:信|LETTER)】/gi,'').trim();
+    if(!tags.length) tags=[currentLang==='zh'?'平静':'Calm'];
+    return {body:body||raw, tags:tags.slice(0,3), score:score||3};
+  },
+  showLetter(raw){
+    const p=this.parseLetter(raw); this._parsed=p;
+    this.setView(`
+      <div class="letter">
+        <h2>💌 ${t('letter_title')}</h2>
+        <div class="body">${this.esc(p.body)}</div>
+        <div class="divider"></div>
+        <div><b>${t('letter_tags')}</b><div>${p.tags.map(x=>`<span class="tag">${this.esc(x)}</span>`).join('')}</div></div>
+        <div style="margin-top:12px"><b>${t('letter_score')}</b> <span class="score-big">${p.score}</span><span class="muted"> / 5 · ${t('mood_labels')[p.score]}</span></div>
+      </div>
+      <button class="btn primary block big" style="margin-top:16px" onclick="App.saveLetter()">${t('save_log')}</button>`);
+  },
+  async saveLetter(){
+    const p=this._parsed, pl=this.pendingLog||{};
+    const entry={
+      text: pl.conversation?.filter(m=>m.role==='user').map(m=>m.content).join(' ') || '',
+      conversation:(pl.conversation||[]).map(m=>({role:m.role,content:m.content,image:m.image||null})),
+      image: pl.image, tags:p.tags, score:p.score, letter:p.body,
+      companion:this.profile?.name||'', lang:currentLang, created_at:new Date().toISOString()
+    };
+    await Store.addLog(entry);
+    this.chat={active:false,image:null,messages:[],finished:false};
+    this.toast(t('letter_saved'));
+    this.go('calendar');
+  },
+
+  // ---------- calendar ----------
+  moodFace(score){
+    const faces=['😢','🙁','😐','🙂','😄'];
+    return faces[Math.max(1,Math.min(5,score||3))-1];
+  },
+  renderCalendar(){
+    const d=this.calDate, y=d.getFullYear(), m=d.getMonth();
+    const first=new Date(y,m,1).getDay(), days=new Date(y,m+1,0).getDate();
+    const today=new Date().toISOString().slice(0,10);
+    let cells='';
+    for(let i=0;i<first;i++) cells+='<div class="cal-cell empty"></div>';
+    for(let day=1;day<=days;day++){
+      const ds=`${y}-${String(m+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+      const logs=Store.logsOnDate(ds);
+      const has=logs.length>0;
+      const score=has?Math.round(logs.reduce((s,l)=>s+(l.score||3),0)/logs.length):0;
+      cells+=`<div class="cal-cell ${has?'has':''} ${ds===today?'today':''}" ${has?`onclick="App.openDay('${ds}')"`:''}>
+        <span>${day}</span>${has?`<span class="cal-face">${this.moodFace(score)}</span>`:''}</div>`;
+    }
+    const monthName = currentLang==='zh'?`${y} 年 ${m+1} 月`:new Date(y,m).toLocaleString('en',{month:'long',year:'numeric'});
+    this.setView(`
+      <h2>📅 ${t('cal_title')}</h2><p>${t('cal_sub')}</p>
+      <div class="cal-head">
+        <button class="btn ghost" onclick="App.shiftMonth(-1)">‹ ${t('cal_prev')}</button>
+        <b>${monthName}</b>
+        <button class="btn ghost" onclick="App.shiftMonth(1)">${t('cal_next')} ›</button>
+      </div>
+      <div class="cal-grid">${['日','一','二','三','四','五','六'].map(x=>`<div class="cal-dow">${currentLang==='en'?['S','M','T','W','T','F','S'][['日','一','二','三','四','五','六'].indexOf(x)]:x}</div>`).join('')}${cells}</div>`);
+  },
+  shiftMonth(n){ this.calDate=new Date(this.calDate.getFullYear(),this.calDate.getMonth()+n,1); this.renderCalendar(); },
+  openDay(ds){
+    const logs=Store.logsOnDate(ds);
+    this._dayLogs=logs; this._day=ds;
+    const l=logs[logs.length-1];
+    const conv=(l.conversation||[]).map(m=>`<div class="msg ${m.role==='user'?'me':'them'}"><div class="bubble">${this.esc(m.content)}</div></div>`).join('');
+    this.setView(`
+      <button class="btn ghost" onclick="App.go('calendar')">← ${t('cal_back')}</button>
+      <h2 style="margin-top:14px">${ds}</h2>
+      ${logs.map((lg,i)=>`
+        <div class="detail-section card">
+          <h3>${this.moodFace(lg.score)} ${t('cal_detail')} ${logs.length>1?'#'+(i+1):''} <span class="muted">${t('letter_score')} ${lg.score}/5 · ${t('mood_labels')[lg.score]}</span></h3>
+          ${lg.image?`<div class="detail-section"><b>${t('cal_image')}</b><br><img src="${lg.image}" style="max-width:100%;border-radius:14px;margin-top:8px"></div>`:`<p class="muted">${t('cal_no_image')}</p>`}
+          ${(lg.tags||[]).length?`<div>${lg.tags.map(x=>`<span class="tag">${this.esc(x)}</span>`).join('')}</div>`:''}
+          <div class="detail-section"><b>${t('cal_analysis')}</b>
+            <div class="letter" style="margin-top:8px"><div class="body">${this.esc(lg.letter||lg.text||'')}</div></div></div>
+          ${(lg.conversation||[]).length?`<div class="detail-section"><b>${t('cal_chat')}</b><div style="margin-top:8px">${conv}</div></div>`:''}
+          <button class="btn ghost" style="margin-top:10px;font-size:13px" onclick="App.delLog('${lg.id}','${ds}')">🗑 ${currentLang==='zh'?'删除这天记录':'Delete this record'}</button>
+        </div>`).join('')}`);
+  },
+  async delLog(id, ds){ await Store.deleteLog(id); this.toast(t('ok')); this.openDay(ds); },
+
+  // ---------- journal list ----------
+  async renderJournal(){
+    const logs=[...(Store.logs||[])].sort((a,b)=>b.created_at.localeCompare(a.created_at));
+    if(!logs.length){ this.setView(`<h2>📖 ${t('nav_journal')}</h2><div class="soft center"><p>${t('home_no_record')}</p></div>`); return; }
+    this.setView(`<h2>📖 ${t('nav_journal')}</h2><p>${logs.length} ${currentLang==='zh'?'条记录':'records'}</p>`+
+      logs.map(l=>`
+        <div class="card">
+          <div class="row" style="justify-content:space-between">
+            <b>${this.moodFace(l.score)} ${this.esc((l.text||'').slice(0,30))||'…'}</b>
+            <span class="muted">${(l.created_at||'').slice(0,10)}</span></div>
+          <div style="margin-top:6px">${(l.tags||[]).map(x=>`<span class="tag">${this.esc(x)}</span>`).join('')}</div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn ghost" style="font-size:13px" onclick="App.openLog('${l.id}')">${currentLang==='zh'?'看详情':'Open'}</button>
+            <button class="btn ghost" style="font-size:13px" onclick="App.delLogFromList('${l.id}')">🗑</button></div>
+        </div>`).join(''));
+  },
+  openLog(id){
+    const l=Store.logs.find(x=>String(x.id)===String(id)); if(!l) return;
+    this.openDay((l.created_at||'').slice(0,10));
+  },
+  async delLogFromList(id){ await Store.deleteLog(id); this.go('journal'); },
+
+  // ---------- weekly ----------
+  renderWeekly(){
+    const logs=Store.recentLogs(7);
+    this.setView(`<h2>📈 ${t('weekly_title')}</h2><p>${t('weekly_sub')}</p>`);
+    if(logs.length<2){ document.getElementById('view').innerHTML+=`<div class="soft center"><p>${t('weekly_need')}</p></div>`; return; }
+    const days=[]; for(let i=6;i>=0;i--){ const d=new Date(); d.setDate(d.getDate()-i); days.push(d.toISOString().slice(0,10)); }
+    const pts=days.map((ds,i)=>{ const l=Store.logsOnDate(ds); const s=l.length?Math.round(l.reduce((a,x)=>a+(x.score||3),0)/l.length):null; return {ds,s,i,l}; });
+    const w=300,h=150,pad=20;
+    const valid=pts.filter(p=>p.s!==null);
+    const xOf=i=>pad+(i*(w-2*pad)/6), yOf=s=>h-pad-((s-1)*(h-2*pad)/4);
+    const path=valid.map((p,k)=>`${k?'L':'M'} ${xOf(p.i)} ${yOf(p.s)}`).join(' ');
+    const svg=`<svg viewBox="0 0 ${w} ${h}">
+      <line x1="${pad}" y1="${yOf(1)}" x2="${w-pad}" y2="${yOf(1)}" stroke="#EADFD0"/>
+      <line x1="${pad}" y1="${yOf(3)}" x2="${w-pad}" y2="${yOf(3)}" stroke="#EADFD0" stroke-dasharray="3 4"/>
+      <line x1="${pad}" y1="${yOf(5)}" x2="${w-pad}" y2="${yOf(5)}" stroke="#EADFD0"/>
+      <path d="${path}" fill="none" stroke="#C9988F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      ${pts.map(p=>p.s!==null?`<circle class="pt" cx="${xOf(p.i)}" cy="${yOf(p.s)}" r="6" fill="#C9988F" stroke="#fff" stroke-width="2" onclick="App.weeklyPoint('${p.ds}')"><title>${t('weekly_point_hint')}</title></circle>`:'').join('')}
+      ${pts.map(p=>`<text x="${xOf(p.i)}" y="${h-2}" font-size="9" fill="#8A7A6E" text-anchor="middle">${p.ds.slice(8)}</text>`).join('')}
+    </svg>`;
+    document.getElementById('view').innerHTML+=`
+      <div class="card"><h3>${t('weekly_chart')}</h3>
+        <div class="chart">${svg}</div>
+        <p class="muted center">${t('weekly_point_hint')}</p>
+        <button class="btn primary block" onclick="App.genWeekly()">${t('weekly_gen')}</button>
+      </div>
+      <div id="weeklyReport">${(Store.reports||[]).length?this.weeklyLetterHTML(Store.reports[Store.reports.length-1]):''}</div>`;
+  },
+  weeklyPoint(ds){ this.openDay(ds); },
+  async genWeekly(){
+    const logs=Store.recentLogs(7);
+    const convo=logs.map(l=>`${(l.created_at||'').slice(5,10)}: ${l.text||''} (score ${l.score}) tags ${(l.tags||[]).join('/')}`).join('\n');
+    const busy=document.createElement('div'); busy.className='center'; busy.innerHTML='<span class="spinner"></span> '+t('loading');
+    document.getElementById('weeklyReport').innerHTML=busy.outerHTML;
+    try{
+      const raw=await Store.chat([{role:'user',content:currentLang==='zh'?'请根据这些天的记录，写一封温柔的周复盘信，不要条目化：\n'+convo:'Write a warm weekly letter based on these days (not bullet points):\n'+convo}],'report');
+      const rep=await Store.addReport({letter:raw});
+      document.getElementById('weeklyReport').innerHTML=this.weeklyLetterHTML(rep&&rep.id?{id:rep.id,letter:raw,created_at:new Date().toISOString()}:{id:'',letter:raw});
+    }catch(e){ this.toast(t('error')); }
+  },
+  weeklyLetterHTML(rep){
+    return `<div class="card"><h3>💌 ${t('weekly_letter')}</h3>
+      <div class="weekly-letter">${this.esc(rep.letter||'')}</div>
+      ${rep.id?`<button class="btn ghost" style="margin-top:10px;font-size:13px" onclick="App.delReport('${rep.id}')">🗑 ${currentLang==='zh'?'删除周报':'Delete report'}</button>`:''}</div>`;
+  },
+  async delReport(id){ await Store.deleteReport(id); this.renderWeekly(); },
+
+  // ---------- settings ----------
+  async renderSettings(){
+    const cfg=await Store.config();
+    this.setView(`
+      <h2>⚙️ ${t('set_title')}</h2>
+      <div class="card">
+        <h3>🌐 ${t('set_lang')}</h3>
+        <div class="row" style="margin-top:10px">
+          <button class="btn ${currentLang==='zh'?'primary':'ghost'}" onclick="App.setLanguage('zh')">中文</button>
+          <button class="btn ${currentLang==='en'?'primary':'ghost'}" onclick="App.setLanguage('en')">English</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>${this.roleEmoji(this.profile?.role)} ${t('set_companion')}</h3>
+        <p>${this.esc(this.profile?.name||'')} · ${this.profile?.persona==='pet'?t('choose_pet'):t('choose_soul')}${this.profile?.role?' · '+tr('roles',this.profile.role):''}</p>
+        <div class="row" style="margin-top:10px">
+          <button class="btn ghost" style="font-size:13px" onclick="App.editCompanion()">${t('set_edit')}</button>
+          <button class="btn ghost" style="font-size:13px" onclick="App.resetIdentity()">${t('set_reset_identity')}</button></div>
+      </div>
+      <div class="card">
+        <h3>🔑 ${t('api_title')} <span class="badge">${cfg.has_key?t('set_api'):t('set_api_no')}</span></h3>
+        <p class="muted">${t('api_hint')}</p>
+        <div class="field"><label>${t('api_key')}</label>
+          <input type="text" id="apiKeyInput" placeholder="${t('api_key_ph')}" value="${this.esc(Store.getConfig().api_key)}"></div>
+        <div class="field"><label>${t('api_base')}</label>
+          <input type="text" id="apiBaseInput" value="${this.esc(Store.getConfig().base_url)}"></div>
+        <div class="field"><label>${t('api_model')}</label>
+          <input type="text" id="apiModelInput" value="${this.esc(Store.getConfig().model)}"></div>
+        <button class="btn primary block" onclick="App.saveApi()">${t('api_save')}</button>
+      </div>
+      <div class="card">
+        <h3>🗄 ${t('set_data')}</h3>
+        <p class="muted">${t('set_privacy')}</p>
+        <div class="row" style="margin-top:12px">
+          <button class="btn ghost" style="font-size:13px" onclick="App.exportData()">${t('set_export')}</button>
+          <button class="btn ghost" style="font-size:13px" onclick="App.confirmClear()">${t('set_clear')}</button></div>
+      </div>
+      <div class="soft center"><p>${t('install_hint')}</p></div>`);
+  },
+  setLanguage(l){ setLang(l); this.renderShell(); this.go(this.view); },
+  saveApi(){
+    Store.setConfig({
+      api_key:(document.getElementById('apiKeyInput')?.value||'').trim(),
+      base_url:(document.getElementById('apiBaseInput')?.value||'https://ark.cn-beijing.volces.com/api/v3').trim(),
+      model:(document.getElementById('apiModelInput')?.value||'doubao-seed-2-1-lite-260915').trim()
+    });
+    this.toast(t('ok')); this.go('settings');
+  },
+  editCompanion(){ this.setup={persona:this.profile.persona,name:this.profile.name,traits:this.profile.traits||[],role:this.profile.role||''}; this.showSetup(2); },
+  async resetIdentity(){ await Store.saveProfile({ready:false}); this.profile=null; this.showSetup(1); },
+  exportData(){
+    const data={profile:Store.profile,logs:Store.logs,reports:Store.reports};
+    const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='moodtrace-export.json'; a.click();
+  },
+  confirmClear(){
+    if(confirm(t('set_clear_confirm'))){ this._clearStep=1; this.setView(`<div class="card center"><h3>${t('set_clear_confirm')}</h3>
+      <div class="row" style="justify-content:center;margin-top:14px">
+        <button class="btn ghost" onclick="App.go('settings')">${t('set_cancel')}</button>
+        <button class="btn primary" onclick="App.doClear()">${t('set_confirm')}</button></div></div>`); }
+  },
+  async doClear(){ await Store.clearLogs(); for(const r of [...(Store.reports||[])]) await Store.deleteReport(r.id); this.toast(t('ok')); this.go('settings'); }
+};
+
+window.addEventListener('DOMContentLoaded', ()=>App.init());
+
