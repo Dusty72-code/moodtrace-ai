@@ -1,6 +1,6 @@
-const CACHE = 'moodtrace-static-v4-fixface';
+const CACHE = 'moodtrace-static-v5-avatar';
 const ASSETS = ['./','./index.html','./manifest.json','./css/style.css','./css/animations.css',
-  './js/i18n.js','./js/store.js','./js/pet.js','./js/voice.js','./js/app.js',
+  './js/i18n.js','./js/store.js','./js/avatar.js','./js/pet.js','./js/voice.js','./js/app.js',
   './icons/icon-192.png','./icons/icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
