@@ -336,49 +336,65 @@ const App = {
   },
   bindHoldTalk(){
     const btn=document.getElementById('holdTalk'); if(!btn) return;
-    const L=(s)=>this._setHoldLabel('rec',s);
+    const IDLE=()=>currentLang==='zh'?'长按说话':'Hold to talk';
+    const clearT=()=>{ if(this._holdT){ clearInterval(this._holdT); this._holdT=null; } };
+    const reset=()=>{ clearT(); this._setHoldLabel('', IDLE()); };
+
+    const onDone=async (text,err)=>{
+      this._transcribing=false;
+      reset();
+      if(err){
+        const m=String(err.message||err);
+        if(/abort/i.test(m)) return;              // deliberately discarded short press
+        if(/denied|NotAllowed|permission/i.test(m)) this.toast(currentLang==='zh'?'请允许使用麦克风':'Please allow microphone access');
+        else this.toast(currentLang==='zh'?('录音没成功：'+m):('Recording failed: '+m));
+        return;
+      }
+      const said=(text||'').trim();
+      if(said) await this.sendVoiceText(said);
+      else this.toast(currentLang==='zh'?'没听清，再说一次？':'Didn\'t catch that, try again?');
+    };
+
     const start=(e)=>{
-      e.preventDefault(); e.stopPropagation();
+      if(e){ e.preventDefault(); e.stopPropagation(); }
       if(this._recording || this._transcribing) return;
       if(!Voice.supported()){ this.toast(t('chat_voice_unsupported')); return; }
       this._recording=true;
-      L(currentLang==='zh'?'在听…松开发送':'Listening… release to send');
-      Voice.start(async (text,err)=>{
-        // called after transcription finishes (not on browser "onend")
-        this._transcribing=false;
-        if(err){
-          this._setHoldLabel('', currentLang==='zh'?'长按说话':'Hold to talk');
-          const m=String(err.message||err);
-          this.toast(/permission|denied|NotAllowed/i.test(m)
-            ? (currentLang==='zh'?'请允许使用麦克风':'Please allow microphone access')
-            : (currentLang==='zh'?'没录到，再试一次？':'Recording failed, try again?'));
-          return;
-        }
-        const said=(text||'').trim();
-        if(said){
-          this._setHoldLabel('', currentLang==='zh'?'长按说话':'Hold to talk');
-          await this.sendVoiceText(said);
-        }else{
-          this._setHoldLabel('', currentLang==='zh'?'长按说话':'Hold to talk');
-          this.toast(currentLang==='zh'?'没听清，再说一次？':'Didn\'t catch that, try again?');
-        }
-      });
+      this._setHoldLabel('rec', currentLang==='zh'?'在听… 0:00 松开发送':'Listening… 0:00');
+      // live counter so it's obvious the mic is still recording
+      clearT();
+      this._holdT=setInterval(()=>{
+        if(!this._recording) return;
+        const s=Math.floor(Voice.elapsed()/1000);
+        const mm=String(Math.floor(s/60)).padStart(2,'0'), ss=String(s%60).padStart(2,'0');
+        this._setHoldLabel('rec', currentLang==='zh'?`在听… ${mm}:${ss} 松开发送`:`Listening… ${mm}:${ss}`);
+      },250);
+      Voice.start(onDone);
     };
+
     const end=(e)=>{
       if(e){ e.preventDefault(); e.stopPropagation(); }
       if(!this._recording) return;
       this._recording=false;
-      if(!Voice.active){   // permission was denied before recording started
-        this._setHoldLabel('', currentLang==='zh'?'长按说话':'Hold to talk');
+      clearT();
+      if(!Voice.active){ reset(); return; }   // mic not ready yet
+      const ms=Voice.elapsed();
+      if(ms<600){                              // too short = accidental tap
+        Voice.stop(true); reset();
+        this.toast(currentLang==='zh'?'按住说一会儿再松手～':'Hold a bit longer～');
         return;
       }
       this._transcribing=true;
       this._setHoldLabel('busy', currentLang==='zh'?'正在转成文字…':'Transcribing…');
-      Voice.stop();
+      Voice.stop(false);
     };
+
+    // long-press on mobile fires a context menu and a pointercancel — suppress both
+    btn.addEventListener('contextmenu',e=>{ e.preventDefault(); e.stopPropagation(); return false; });
     btn.addEventListener('pointerdown',start);
     btn.addEventListener('pointerup',end);
-    btn.addEventListener('pointercancel',end);
+    btn.addEventListener('pointercancel',e=>{ if(e) e.preventDefault(); }); // do NOT stop recording
+    btn.addEventListener('touchend',end,{passive:false});   // fallback if pointerup is lost
     btn.addEventListener('click',e=>e.preventDefault());
   },
   async sendVoiceText(said){
