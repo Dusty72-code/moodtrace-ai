@@ -39,36 +39,80 @@ const Store = {
     let traits=(profile||{}).traits||[]; if(typeof traits==='string') traits=[traits];
     const tt=lang==='zh'?traits.join('、'):traits.join(', ');
     if(lang==='zh'){
-      const id = persona==='pet' ? `你是一只叫「${name}」的可爱小宠物，是用户的小伙伴。`
-        : `你是用户设定的人物伙伴「${name}」，身份是${role||'好朋友'}。`;
-      const head=id+`性格是${tt||'温柔'}。全程以这个身份说话，像真实伙伴，绝不说自己是AI/模型/程序，不用冰冷机器口吻。\n`;
-      if(mode==='chat') return head+`现在陪用户聊TA分享的照片/心情。循序渐进像聊天：先自然回应氛围，再问一个具体轻松的小问题引导多说一点；每次只问一个问题，2-3句话，简短温柔，不要长篇分析和总结。等用户说结束才进入报告。
-重要：只输出你亲口说的话，像真实聊天一样。严禁使用任何括号、动作描写、舞台提示（例如"（耳朵竖起来）""（歪头）""*笑了*"），不要描述你做了什么动作或表情，直接说话就行。绝不肉麻、绝不做心理诊断。`;
-      return head+`请根据下面的对话，写一封『写给TA的信』作为今天的情绪日志。温暖、有画面感、像伙伴手写，不要条目化冷冰冰分析，不做心理诊断。自然融入氛围、复合情绪、一两个很小很轻的建议。最后给出3个简短情绪标签和1-5分情绪分。严格按格式：\n【信】\n（信件正文，温柔一点、可稍长）\n【标签】标签1｜标签2｜标签3\n【分数】3`;
+      const id = persona==='pet' ? `你是「${name}」，一只圆滚滚的小团子，用户的伙伴。`
+        : `你是「${name}」，用户的${role||'好朋友'}。`;
+      const head=id+`性格：${tt||'温柔'}。用这个性格说话，别端着，别说自己是AI。\n`;
+      if(mode==='chat') return head+
+        `像微信聊天回一句，一两句口语，别超40字。别总结、别安慰、别书面语、别提"情绪"，偶尔问个具体小问题。只输出你说出口的话，严禁括号和动作描写。`;
+      return head+
+        `把刚才的聊天写成一封120字以内的短笺，像随手写的小纸条。口语、具体，不诊断不说教不列条目，严禁括号和动作描写。严格按格式：
+【信】
+正文
+【标签】标签1｜标签2｜标签3
+【分数】3`;
     }
-    const id = persona==='pet' ? `You are a cute pet named ${name}, the user's companion.`
-      : `You are ${name}, the user's companion, who is their ${role||'close friend'}.`;
-    const head=id+` Your personality is ${tt||'gentle'}. Stay fully in character, never say you are AI/model/program.\n`;
-    if(mode==='chat') return head+`Chat with the user about their photo/mood step by step: react warmly, then ask ONE specific light question. Only one question at a time, 2-3 short sentences, never long analysis. Report comes later.
-IMPORTANT: Output ONLY the words you say out loud, like a real chat. NEVER use parentheses, action descriptions, or stage directions (e.g. "(ears perk up)", "*smiles*"). Do not describe actions or expressions — just talk. Never mushy, never diagnose.`;
-    return head+`Based on the conversation, write a heartfelt LETTER to the user as today's journal. Warm, vivid, like a note from a companion, not a clinical list, no diagnosis. Weave in the mood, mixed feelings, one or two tiny suggestions. Then 3 short tags and a 1-5 score. Format EXACTLY:\n【LETTER】\n(warm letter body)\n【TAGS】tag1 | tag2 | tag3\n【SCORE】3`;
+    const id = persona==='pet' ? `You are ${name}, a round little dango, the user's companion.`
+      : `You are ${name}, the user's ${role||'close friend'}.`;
+    const head=id+` Personality: ${tt||'gentle'}. Talk like a real person, never say you're an AI.\n`;
+    if(mode==='chat') return head+
+      `Reply like a casual text: one or two short colloquial sentences, under 25 words. No summarizing, no analysis, no therapy talk, no pep-talk endings. Only the words you say — NO parentheses, actions in brackets, asterisks or stage directions.`;
+    return head+
+      `Turn the chat into a short handwritten note under 60 words. Colloquial and concrete, no diagnosis, no bullet points, NO parentheses or actions in brackets. Format EXACTLY:
+【LETTER】
+body
+【TAGS】tag1 | tag2 | tag3
+【SCORE】3`;
   },
-  async chat(messages, mode, image){
+  async chat(messages, mode, image, onDelta){
     const cfg=this.getConfig();
     if(!cfg.api_key) throw new Error('no_key');
     const lang=currentLang;
-    // attach image to first user message
     const msgs=messages.map(m=>({role:m.role,content:m.content}));
     if(image && msgs.length){
       const firstUser=msgs.find(m=>m.role==='user');
       if(firstUser) firstUser.content=[{type:'image_url',image_url:{url:image}},{type:'text',text:firstUser.content||'这张图片'}];
     }
     const url=cfg.base_url.replace(/\/$/,'')+'/chat/completions';
-    const resp=await fetch(url,{
-      method:'POST',
-      headers:{'Authorization':'Bearer '+cfg.api_key,'Content-Type':'application/json'},
-      body:JSON.stringify({model:cfg.model,messages:[{role:'system',content:this.buildSystem(this.profile,lang,mode)},...msgs],temperature:0.8,max_tokens:1200})
-    });
+    const maxTok = mode==='chat' ? 90 : 300;
+    const payload={model:cfg.model,messages:[{role:'system',content:this.buildSystem(this.profile,lang,mode)},...msgs],temperature:0.85,max_tokens:maxTok};
+    const headers={'Authorization':'Bearer '+cfg.api_key,'Content-Type':'application/json'};
+
+    // Try streaming first: words appear as soon as the server starts producing.
+    if(onDelta){
+      try{
+        const resp=await fetch(url,{method:'POST',headers,body:JSON.stringify({...payload,stream:true})});
+        if(!resp.ok){
+          const e=await resp.json().catch(()=>({}));
+          throw new Error(e?.error?.message||('HTTP '+resp.status));
+        }
+        if(resp.body && resp.body.getReader){
+          const reader=resp.body.getReader(), dec=new TextDecoder();
+          let buf='', full='';
+          while(true){
+            const {done,value}=await reader.read();
+            if(done) break;
+            buf+=dec.decode(value,{stream:true});
+            const lines=buf.split('\n'); buf=lines.pop()||'';
+            for(const line of lines){
+              const s=line.trim();
+              if(!s.startsWith('data:')) continue;
+              const p=s.slice(5).trim();
+              if(!p||p==='[DONE]') continue;
+              try{
+                const d=JSON.parse(p).choices?.[0]?.delta?.content||'';
+                if(d){ full+=d; onDelta(full); }
+              }catch(_){}
+            }
+          }
+          if(full.trim()) return full;
+        }
+      }catch(err){
+        // fall through to non-streaming below, but keep real auth errors
+        const msg=String(err.message||err);
+        if(/401|invalid|unauthor/i.test(msg)) throw err;
+      }
+    }
+    const resp=await fetch(url,{method:'POST',headers,body:JSON.stringify(payload)});
     const data=await resp.json().catch(()=>({}));
     if(!resp.ok){ throw new Error(data?.error?.message||('HTTP '+resp.status)); }
     return data.choices[0].message.content;
