@@ -157,7 +157,7 @@ const App = {
       .replace(/[（(][^）)]{0,40}[）)]/g,'')
       .replace(/\*[^*\n]{1,40}\*/g,'')
       .replace(/【[^】]*(?:动作|描写|提示)】/g,'')
-      .replace(/^\s*[-—]+.*$/gm,'')
+      .replace(/^\s*[-—]{3,}\s*$/gm,'')   // only strip pure divider lines, keep "—— 团子" signature
       .replace(/\n{3,}/g,'\n\n').trim();
   },
 
@@ -328,30 +328,57 @@ const App = {
       this.bindHoldTalk();
     }
   },
+  _setHoldLabel(cls, text){
+    const b=document.getElementById('holdTalk'); if(!b) return;
+    b.classList.toggle('rec', cls==='rec');
+    b.classList.toggle('busy', cls==='busy');
+    b.textContent=text;
+  },
   bindHoldTalk(){
     const btn=document.getElementById('holdTalk'); if(!btn) return;
-    let transcript='';
+    const L=(s)=>this._setHoldLabel('rec',s);
     const start=(e)=>{
       e.preventDefault(); e.stopPropagation();
-      if(this._recording) return;
+      if(this._recording || this._transcribing) return;
       if(!Voice.supported()){ this.toast(t('chat_voice_unsupported')); return; }
-      this._recording=true; transcript='';
-      btn.classList.add('rec');
-      btn.textContent=currentLang==='zh'?'在听…松开发送':'Listening… release to send';
-      Voice.start((txt)=>{ transcript=txt||''; },
-        (finalText)=>{
-          this._recording=false;
-          const b=document.getElementById('holdTalk');
-          if(b){ b.classList.remove('rec'); b.textContent=currentLang==='zh'?'长按说话':'Hold to talk'; }
-          const said=(finalText||transcript||'').trim();
-          if(said) this.sendVoiceText(said);
-        });
+      this._recording=true;
+      L(currentLang==='zh'?'在听…松开发送':'Listening… release to send');
+      Voice.start(async (text,err)=>{
+        // called after transcription finishes (not on browser "onend")
+        this._transcribing=false;
+        if(err){
+          this._setHoldLabel('', currentLang==='zh'?'长按说话':'Hold to talk');
+          const m=String(err.message||err);
+          this.toast(/permission|denied|NotAllowed/i.test(m)
+            ? (currentLang==='zh'?'请允许使用麦克风':'Please allow microphone access')
+            : (currentLang==='zh'?'没录到，再试一次？':'Recording failed, try again?'));
+          return;
+        }
+        const said=(text||'').trim();
+        if(said){
+          this._setHoldLabel('', currentLang==='zh'?'长按说话':'Hold to talk');
+          await this.sendVoiceText(said);
+        }else{
+          this._setHoldLabel('', currentLang==='zh'?'长按说话':'Hold to talk');
+          this.toast(currentLang==='zh'?'没听清，再说一次？':'Didn\'t catch that, try again?');
+        }
+      });
     };
-    const end=(e)=>{ if(e){e.preventDefault();e.stopPropagation();} if(this._recording) Voice.stop(); };
+    const end=(e)=>{
+      if(e){ e.preventDefault(); e.stopPropagation(); }
+      if(!this._recording) return;
+      this._recording=false;
+      if(!Voice.active){   // permission was denied before recording started
+        this._setHoldLabel('', currentLang==='zh'?'长按说话':'Hold to talk');
+        return;
+      }
+      this._transcribing=true;
+      this._setHoldLabel('busy', currentLang==='zh'?'正在转成文字…':'Transcribing…');
+      Voice.stop();
+    };
     btn.addEventListener('pointerdown',start);
     btn.addEventListener('pointerup',end);
     btn.addEventListener('pointercancel',end);
-    // prevent the click that follows a touch from doing anything
     btn.addEventListener('click',e=>e.preventDefault());
   },
   async sendVoiceText(said){
