@@ -160,7 +160,10 @@ p{margin:6px 0;color:var(--muted);font-size:14px;}
 /* hold-to-talk bar */
 .hold-talk{flex:1;height:46px;border-radius:14px;border:1px solid var(--rose-d);
   background:var(--rose);color:#5A403B;font-size:15px;font-weight:600;
-  touch-action:none;user-select:none;-webkit-user-select:none;transition:background .2s;}
+  touch-action:none;user-select:none;-webkit-user-select:none;
+  -webkit-touch-callout:none;              /* no long-press system menu */
+  -webkit-tap-highlight-color:transparent;
+  transition:background .2s;}
 .hold-talk.rec{background:#E9B8B0;border-color:var(--rose-d);animation:pulse 1s infinite;}
 .hold-talk.busy{background:var(--oat);border-color:var(--line);color:#8A7368;animation:none;}
 .chat-input.voice-mode{gap:10px;}
