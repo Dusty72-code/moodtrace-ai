@@ -45,7 +45,18 @@ const Store = {
       if(mode==='chat') return head+
         `像微信聊天回一句，一两句口语，别超40字。别总结、别安慰、别书面语、别提"情绪"，偶尔问个具体小问题。只输出你说出口的话，严禁括号和动作描写。`;
       return head+
-        `把刚才的聊天写成一封120字以内的短笺，像随手写的小纸条。口语、具体，不诊断不说教不列条目，严禁括号和动作描写。严格按格式：
+        `现在由你（${name}）写一封信给「你」对面那个人——也就是刚才和你聊天的用户。这是【你写给TA的信】，不是TA写给你的。
+人称必须严格：「我」= 你（${name}）自己，「你」= 用户。全篇围绕【用户今天遇到的事】来写，讲你看到后的反应、想对TA说的话。
+- 不要复述对话原文，不要把用户做过的事写成你自己做过的事，不要把「我」「你」搞反
+- 不要编造聊天里没出现的人和具体细节；句子要完整通顺，主语清楚，不能省略到读不懂
+- 口语、具体、120字以内，不诊断不说教不列条目，严禁括号和动作描写
+- 开头可以直接称呼「你」，不要用第三人称称呼自己（不要写「小团子今天…」）
+- 结尾另起一行写「—— ${name}」
+- 每句话都要完整，不要写成「晚来找你」这种缺主语的碎句，不要堆砌不相干的细节
+参考语气（只学人称和语气，具体内容必须来自下面的真实聊天）：
+「你今天忙到那么晚，回来还惦记着给我带吃的，我都快把垫子趴凉了。明天早点歇，别又硬撑。
+—— ${name}」
+严格按格式：
 【信】
 正文
 【标签】标签1｜标签2｜标签3
@@ -57,7 +68,13 @@ const Store = {
     if(mode==='chat') return head+
       `Reply like a casual text: one or two short colloquial sentences, under 25 words. No summarizing, no analysis, no therapy talk, no pep-talk endings. Only the words you say — NO parentheses, actions in brackets, asterisks or stage directions.`;
     return head+
-      `Turn the chat into a short handwritten note under 60 words. Colloquial and concrete, no diagnosis, no bullet points, NO parentheses or actions in brackets. Format EXACTLY:
+      `Write a LETTER FROM YOU (${name}) TO THE USER — the person you just chatted with. It is NOT a letter from the user to you.
+Perspective must be strict: "I" = you (${name}), "you" = the user. Write about what happened to the USER today and how you react to it.
+- Do not copy dialogue verbatim. Do not describe the user's actions as your own. Never swap "I" and "you".
+- Do not invent people or concrete details that were not in the chat. Sentences must be complete and unambiguous.
+- Colloquial, concrete, under 60 words, no diagnosis, no bullet points, NO parentheses or actions in brackets.
+- Never refer to yourself in the third person. End with a line "— ${name}".
+Format EXACTLY:
 【LETTER】
 body
 【TAGS】tag1 | tag2 | tag3
@@ -73,7 +90,7 @@ body
       if(firstUser) firstUser.content=[{type:'image_url',image_url:{url:image}},{type:'text',text:firstUser.content||'这张图片'}];
     }
     const url=cfg.base_url.replace(/\/$/,'')+'/chat/completions';
-    const maxTok = mode==='chat' ? 90 : 300;
+    const maxTok = mode==='chat' ? 90 : 450;
     const payload={model:cfg.model,messages:[{role:'system',content:this.buildSystem(this.profile,lang,mode)},...msgs],temperature:0.85,max_tokens:maxTok};
     const headers={'Authorization':'Bearer '+cfg.api_key,'Content-Type':'application/json'};
 
