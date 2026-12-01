@@ -72,20 +72,28 @@ const App = {
         <button class="btn primary block big" onclick="App.setupStep(2)">${t('start_btn')} →</button>`);
     } else if(step===2){
       const isPet = s.persona==='pet';
-      const traitKeys = isPet
-        ? ['gentle','lively','clingy','shy','witty','playful','soft','calm']
-        : ['gentle','caring','sunny','mature','witty','calm','loyal','soft'];
+      const allTraits = ['gentle','lively','clingy','shy','witty','playful','soft','calm','caring','sunny',
+        'sarcastic','tsundere','goofy','lazy','brave','curious','stubborn','romantic','nerdy','foodie','grumpy'];
+      const traitKeys = allTraits;
       this.setView(`
         <div class="setup-hero"><h1>${isPet?'🥚':t('choose_soul')}</h1>
           <p>${isPet?t('hatch_hint'):t('welcome_sub')}</p></div>
         ${isPet?`<div class="egg-wrap" id="eggWrap" onclick="App.hatch()">
           <svg class="egg-shell" id="eggShell" viewBox="0 0 200 200" width="100%" height="100%">
-            <ellipse cx="100" cy="108" rx="66" ry="82" fill="#F3EDE4" stroke="#D8C7BA" stroke-width="3"/>
-            <path d="M60 96 Q78 84 92 100 Q108 116 124 100 Q140 86 152 98" fill="none" stroke="#C9988F" stroke-width="4" stroke-linecap="round"/>
-            <circle cx="82" cy="130" r="5" fill="#E8D5D2"/><circle cx="116" cy="130" r="5" fill="#E8D5D2"/>
+            <defs><linearGradient id="eggGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#FFF8F2"/><stop offset="100%" stop-color="#F2E3D8"/>
+            </linearGradient></defs>
+            <path d="M100 24 C58 24 34 92 34 130 C34 168 62 186 100 186 C138 186 166 168 166 130 C166 92 142 24 100 24 Z"
+              fill="url(#eggGrad)" stroke="#D8C7BA" stroke-width="3"/>
+            <g opacity=".6" fill="#EBC9BE">
+              <circle cx="72" cy="96" r="7"/><circle cx="128" cy="82" r="5"/>
+              <circle cx="118" cy="132" r="8"/><circle cx="74" cy="146" r="5"/>
+              <path d="M96 62 q6 -8 12 0 q-6 6 -12 0Z"/>
+            </g>
+            <path d="M56 112 q10 -6 18 2 M126 100 q8 -6 16 0" fill="none" stroke="#E4D3C6" stroke-width="3" stroke-linecap="round"/>
           </svg>
           <div class="hatch-flash" id="hatchFlash"></div>
-          <div class="hatch-pet" id="hatchPet">🐱</div>
+          <div class="hatch-pet" id="hatchPet">🐣</div>
         </div>`:`<div class="companion-portrait">💛</div>`}
         <div class="card">
           <div class="field"><label>${t('setup_name')}</label>
@@ -156,7 +164,15 @@ const App = {
     const count=(Store.logs||[]).length;
     const stage = isPet ? `
       <div class="pet-stage">
-        <div class="deco"><div class="sun"></div><div class="cloud c1"></div><div class="cloud c2"></div><span class="plant ambient-leaf">🌿</span></div>
+        <div class="deco">
+          <div class="sun"></div>
+          <div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
+          <div class="hill2"></div><div class="hill"></div>
+          <span class="flower f1">🌼</span><span class="flower f2">🌸</span>
+          <span class="flower f3">🌷</span><span class="flower f4">🌼</span>
+          <span class="butterfly bf1">🦋</span><span class="butterfly bf2">🦋</span>
+          <span class="sparkle sp1"></span><span class="sparkle sp2"></span><span class="sparkle sp3"></span>
+        </div>
         <div class="pet-bubble" id="petBubble">${t('pet_mood_idle')}</div>
         <div class="pet-svg-holder" id="petHolder"></div>
       </div>` : `
@@ -174,7 +190,9 @@ const App = {
     if(isPet){
       const holder=document.getElementById('petHolder');
       if(holder){ Pet.mount(holder); const b=document.getElementById('petBubble');
-        const moods=[t('pet_mood_idle'),t('pet_mood_happy'), currentLang==='zh'?'要不要一起玩呀？':'Wanna play?', currentLang==='zh'?'你今天看起来不错！':'You look great today!'];
+        const moods=[t('pet_mood_idle'),t('pet_mood_happy'), currentLang==='zh'?'点点我，我有好多小动作～':'Tap me, I have lots of moves～',
+          currentLang==='zh'?'要不要一起玩呀？':'Wanna play?', currentLang==='zh'?'你今天看起来不错！':'You look great today!'];
+        holder.addEventListener('click',()=>{ if(b) b.textContent=currentLang==='zh'?'嘿嘿～':'Heehee～'; });
         this._bubbleT=setInterval(()=>{ if(b) b.textContent=moods[Math.floor(Math.random()*moods.length)]; }, 5000);
       }
     } else { clearInterval(this._bubbleT); }
@@ -193,19 +211,21 @@ const App = {
     const msgs = this.chat.messages.map(m=>`
       <div class="msg ${m.role==='user'?'me':'them'}">
         <div class="avatar">${m.role==='user'?'🙂':this.roleEmoji(this.profile?.role)}</div>
-        <div class="bubble">${m.image?'<img src="'+m.image+'" />':''}${this.esc(m.content).replace(/\n/g,'<br>')}</div>
+        <div class="bubble">${m.image?'<img src="'+m.image+'" />':''}${m.content?this.esc(m.content).replace(/\n/g,'<br>'):''}</div>
       </div>`).join('');
+    const pending = this.chat.image ? `<div class="img-preview" id="imgPreview"><img src="${this.chat.image}"><span onclick="App.removeImage()">✕</span></div>` : '';
     this.setView(`
       <div class="chat-wrap">
         <div class="row" style="justify-content:space-between;margin-bottom:8px">
           <h2 style="margin:0">${t('chat_title')} · ${this.esc(this.profile?.name||'')}</h2>
-          <label class="icon-btn" title="${t('chat_upload')}">📎<input type="file" accept="image/*" style="display:none" onchange="App.onImage(event)"></label>
+          <label class="icon-btn" title="${t('chat_upload')}">🖼️<input type="file" accept="image/*" capture="environment" style="display:none" onchange="App.onImage(event)"></label>
         </div>
-        <div class="muted" style="margin-bottom:10px">${t('chat_tip')}</div>
+        <div class="muted" style="margin-bottom:10px">${currentLang==='zh'?'可以只发图片、只打字，或图片加文字一起发～':'Send a photo, a message, or both together～'}</div>
         <div class="chat-log" id="chatLog">${msgs}</div>
         <div id="chatBusy" class="center hidden"><span class="spinner"></span> ${t('loading')}</div>
+        ${pending}
         <div class="chat-input">
-          <button class="icon-btn" id="micBtn" onmousedown="App.startVoice()" onmouseup="App.stopVoice()" ontouchstart="App.startVoice(event)" ontouchend="App.stopVoice(event)">🎤</button>
+          <button class="icon-btn" id="micBtn" onclick="App.toggleVoice()" title="${t('chat_mic')}">🎤</button>
           <input type="text" id="chatText" placeholder="${t('chat_placeholder')}" onkeydown="if(event.key==='Enter')App.sendText()">
           <button class="icon-btn" onclick="App.sendText()">➤</button>
         </div>
@@ -215,35 +235,47 @@ const App = {
     const log=document.getElementById('chatLog'); if(log) log.scrollTop=log.scrollHeight;
   },
   onImage(e){
-    const f=e.target.files[0]; if(!f) return;
+    const f=e.target.files && e.target.files[0]; if(!f) return;
     const r=new FileReader();
     r.onload=()=>{
       const img=new Image();
       img.onload=()=>{
-        const c=document.createElement('canvas'); const scale=Math.min(1,900/Math.max(img.width,img.height));
+        const c=document.createElement('canvas'); const scale=Math.min(1,1000/Math.max(img.width,img.height));
         c.width=img.width*scale; c.height=img.height*scale;
         c.getContext('2d').drawImage(img,0,0,c.width,c.height);
         this.chat.image=c.toDataURL('image/jpeg',.82);
-        this.toast(currentLang==='zh'?'照片收好啦':'Photo added');
+        // show preview without wiping typed text
+        const box=document.getElementById('imgPreview');
+        const inp=document.getElementById('chatText'); const typed=inp?inp.value:'';
+        this.renderChat();
+        const ni=document.getElementById('chatText'); if(ni) ni.value=typed;
+        this.toast(currentLang==='zh'?'照片收好啦，可以打字也可以直接发':'Photo added — type a note or just send');
       };
       img.src=r.result;
     };
     r.readAsDataURL(f);
+    e.target.value='';
   },
-  startVoice(ev){
-    if(ev) ev.preventDefault();
-    const btn=document.getElementById('micBtn'); if(btn) btn.classList.add('rec');
+  removeImage(){ this.chat.image=null; const inp=document.getElementById('chatText'); const typed=inp?inp.value:''; this.renderChat(); const ni=document.getElementById('chatText'); if(ni) ni.value=typed; },
+  toggleVoice(){
+    const btn=document.getElementById('micBtn'); if(!btn) return;
+    if(this._recording){ Voice.stop(); this._recording=false; btn.classList.remove('rec'); btn.textContent='🎤'; return; }
+    if(!Voice.supported()){ this.toast(t('chat_voice_unsupported')); return; }
+    this._recording=true; btn.classList.add('rec'); btn.textContent='⏹';
     const inp=document.getElementById('chatText');
-    Voice.start((txt)=>{ if(inp) inp.value=txt; }, ()=>{ if(btn) btn.classList.remove('rec'); });
+    Voice.start((txt,finalish)=>{ if(inp) inp.value=txt; },
+      (finalText,err)=>{ this._recording=false; const b=document.getElementById('micBtn'); if(b){b.classList.remove('rec');b.textContent='🎤';}
+        if(finalText && inp) inp.value=finalText;
+        if(err && finalText===undefined) this.toast(t('chat_voice_unsupported')); });
   },
-  stopVoice(){ Voice.stop(); const btn=document.getElementById('micBtn'); if(btn) btn.classList.remove('rec'); },
   async sendText(){
     const inp=document.getElementById('chatText'); const text=(inp?.value||'').trim();
-    if(!text && !this.chat.image) return;
+    const img=this.chat.image;
+    if(!text && !img) return;
     if(inp) inp.value='';
-    const userMsg={role:'user', content:text||(currentLang==='zh'?'（一张照片）':'(a photo)'), image:this.chat.image};
+    const userMsg={role:'user', content:text || (currentLang==='zh'?'（发了一张照片）':'(sent a photo)'), image:img};
     this.chat.messages.push(userMsg);
-    const sentImage=this.chat.image; this.chat.image=null;
+    this.chat.image=null;
     this.renderChat();
     await this.askAI();
   },
