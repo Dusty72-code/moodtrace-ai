@@ -71,9 +71,10 @@ const Pet = {
       <g class="zzz" font-family="sans-serif" font-weight="700" fill="${C.line}">
         <text x="214" y="118" font-size="20">z</text><text x="230" y="98" font-size="14">z</text>
       </g>
-      <g class="dizzy" fill="none" stroke="#E0A94E" stroke-width="2.5" stroke-linecap="round">
-        <path d="M92 132 l9 -9 m0 9 l-9 -9"/><path d="M199 132 l9 -9 m0 9 l-9 -9"/>
-        <circle cx="150" cy="116" r="8" stroke-dasharray="4 5"/>
+      <!-- dizzy eyes REPLACE the normal eyes, sitting at the exact eye positions -->
+      <g class="dizzy" fill="none" stroke="#C98F88" stroke-width="3.2" stroke-linecap="round">
+        <path d="M112 160 l16 16 M128 160 l-16 16"/>
+        <path d="M172 160 l16 16 M188 160 l-16 16"/>
       </g>
     </svg>`;
   },
