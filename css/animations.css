@@ -27,3 +27,12 @@
 
 .ambient-leaf{position:absolute;animation:floaty 6s ease-in-out infinite;}
 @keyframes floaty{0%,100%{transform:translateY(0) rotate(0);}50%{transform:translateY(-10px) rotate(8deg);}}
+
+/* lively background motions */
+@keyframes sunGlow{0%,100%{transform:scale(1);}50%{transform:scale(1.06);}}
+@keyframes spinSlow{to{transform:rotate(360deg);}}
+@keyframes drift{from{transform:translateX(0);}to{transform:translateX(150vw);}}
+@keyframes sway{0%,100%{transform:rotate(-7deg);}50%{transform:rotate(7deg);}}
+@keyframes flutter{0%,100%{transform:translate(0,0) rotate(-12deg);}25%{transform:translate(40px,-18px) rotate(12deg);}
+  50%{transform:translate(80px,6px) rotate(-8deg);}75%{transform:translate(30px,20px) rotate(10deg);}}
+@keyframes twinkle{0%,100%{opacity:.2;transform:scale(.6);}50%{opacity:1;transform:scale(1.3);}}
