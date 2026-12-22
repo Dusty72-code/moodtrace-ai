@@ -74,8 +74,9 @@ const Catalog = {
   byId(id){ return this.items.find(x=>x.id===id); },
   byCat(c){ return this.items.filter(x=>x.cat===c); },
   thumb(item){ return `<svg viewBox="0 0 100 100" width="100%" height="100%">${item.svg}</svg>`; },
-  placeHTML(item){
-    return `<div class="room-item" style="left:${item.x}%;bottom:${item.y}%;width:${item.w}px" data-item="${item.id}" onclick="App.pickPlaced(event,'${item.id}')">
-      <svg viewBox="0 0 100 100" width="100%" height="100%">${item.svg}</svg></div>`;
+  placeHTML(item, pos){
+    const x=pos?pos.x:item.x, y=pos?pos.y:item.y;
+    return `<div class="room-item" style="left:${x}%;bottom:${y}%;width:${item.w}px" data-item="${item.id}">
+      <svg viewBox="0 0 100 100" width="100%" height="100%" style="pointer-events:none">${item.svg}</svg></div>`;
   }
 };
