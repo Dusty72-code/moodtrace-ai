@@ -70,15 +70,7 @@ const App = {
       <div class="breed-grid">${breeds.map(b=>{
         const c=Catalog.cats[b];
         return `<div class="breed-card ${s.breed===b?'sel':''}" onclick="App.pickBreed('${b}')">
-          <svg viewBox="0 0 100 100" width="100%" height="100%">
-            <path d="M22 40 L18 16 L40 30 Z" fill="${c.base}" stroke="${c.patch2}" stroke-width="2"/>
-            <path d="M78 40 L82 16 L60 30 Z" fill="${c.patch1}" stroke="${c.patch2}" stroke-width="2"/>
-            <ellipse cx="50" cy="54" rx="34" ry="30" fill="${c.base}" stroke="${c.patch2}" stroke-width="2"/>
-            <path d="M50 24 q34 0 34 30 q-18 6 -34 -6 Z" fill="${c.patch1}" opacity=".9"/>
-            <ellipse cx="38" cy="54" rx="4" ry="5.5" fill="#4A3E38"/><ellipse cx="62" cy="54" rx="4" ry="5.5" fill="#4A3E38"/>
-            <path d="M47 65 l6 0 l-3 4 Z" fill="#E8A79E"/>
-            <ellipse cx="30" cy="62" rx="5" ry="3" fill="#F0B2A8" opacity=".6"/><ellipse cx="70" cy="62" rx="5" ry="3" fill="#F0B2A8" opacity=".6"/>
-          </svg>
+          <img src="${Cat.portrait(b)}" alt="${c.name}" style="width:100%;height:88px;object-fit:contain;display:block">
           <b>${currentLang==='zh'?c.name:c.en}</b></div>`;
       }).join('')}</div>
       <div class="card">
@@ -140,15 +132,51 @@ const App = {
     this.refreshCoin();
   },
   roomHTML(id){
-    const g=Store.getGame();
+    const g=Store.getGame(), pos=g.placedPos||{};
     const items=(g.placed||[]).map(i=>Catalog.byId(i)).filter(Boolean);
     return `<div class="room" id="${id||'room'}">
       <div class="room-wall"></div><div class="room-window"></div>
       <div class="room-floor"></div>
-      ${items.map(it=>Catalog.placeHTML(it)).join('')}
+      ${items.map(it=>Catalog.placeHTML(it,pos[it.id])).join('')}
       <div class="cat-holder" id="catHolder"></div>
       <div class="cat-bubble" id="catBubble">${t('pet_mood_idle')}</div>
     </div>`;
+  },
+  // drag furniture around the room; a tap (no movement) puts it back in the warehouse
+  bindItemDrag(room){
+    if(!room) return;
+    room.querySelectorAll('.room-item').forEach(el=>{
+      const id=el.dataset.item;
+      let down=false, sx=0, sy=0, startX=0, startY=0, moved=0;
+      const rect=()=>room.getBoundingClientRect();
+      const onDown=e=>{
+        e.preventDefault(); e.stopPropagation(); down=true; moved=0;
+        const p=e.touches?e.touches[0]:e; sx=p.clientX; sy=p.clientY;
+        const r=rect(); startX=(p.clientX-r.left)/r.width*100; startY=(r.bottom-p.clientY)/r.height*100;
+        el.classList.add('dragging');
+      };
+      const onMove=e=>{
+        if(!down) return; e.preventDefault();
+        const p=e.touches?e.touches[0]:e;
+        moved+=Math.abs(p.clientX-sx)+Math.abs(p.clientY-sy); sx=p.clientX; sy=p.clientY;
+        const r=rect();
+        const x=Math.max(2,Math.min(86,(p.clientX-r.left)/r.width*100));
+        const y=Math.max(2,Math.min(72,(r.bottom-p.clientY)/r.height*100));
+        el.style.left=x+'%'; el.style.bottom=y+'%';
+        el._pos={x:Math.round(x),y:Math.round(y)};
+      };
+      const onUp=e=>{
+        if(!down) return; down=false; el.classList.remove('dragging');
+        if(moved<8){ this.pickPlaced(e,id); return; }
+        const g=Store.getGame();
+        const pos=Object.assign({},g.placedPos||{});
+        if(el._pos) pos[id]=el._pos;
+        Store.patchGame({placedPos:pos});
+      };
+      el.addEventListener('mousedown',onDown); el.addEventListener('touchstart',onDown,{passive:false});
+      window.addEventListener('mousemove',onMove); window.addEventListener('touchmove',onMove,{passive:false});
+      window.addEventListener('mouseup',onUp); window.addEventListener('touchend',onUp);
+    });
   },
   mountCat(){
     const holder=document.getElementById('catHolder'); if(!holder) return;
@@ -183,6 +211,7 @@ const App = {
         <span class="muted"> · ${currentLang==='zh'?'今天也在等你回家':'is waiting for you today'}</span>
       </div>`);
     this.mountCat();
+    this.bindItemDrag(document.getElementById('homeRoom'));
   },
   // small cat avatar for chat bubbles
   themAvatar(){
@@ -225,15 +254,22 @@ const App = {
     const streak=g.checkin.last===yest.toISOString().slice(0,10)?(g.checkin.streak||0)+1:1;
     Store.patchGame({ checkin:{ last:today, streak, total:(g.checkin.total||0)+1 } });
     Store.addMoment(currentLang==='zh'?'连续签到 '+streak+' 天':'Checked in for '+streak+' days in a row');
+    Store.bumpDaily('checkin');
     this.completeQuest('checkin');
     this.renderCheckin();
   },
 
-  // ---------- daily quests ----------
+  // ---------- daily quests (verified against real daily actions) ----------
   questStatus(){
     const g=Store.getGame(), today=Store.todayStr();
     if(g.quests.date!==today){ Store.patchGame({ quests:{ date:today, done:{} } }); return {}; }
     return g.quests.done||{};
+  },
+  questProgress(k){
+    const g=Store.getGame(), today=Store.todayStr();
+    const d=(g.daily&&g.daily.date===today)?g.daily:{chat:0,gomoku:0,draw:0,checkin:0};
+    if(k==='checkin') return (g.checkin.last===today)?1:0;
+    return d[k]||0;
   },
   questList(){
     return [
@@ -245,14 +281,16 @@ const App = {
   },
   renderQuests(){
     const done=this.questStatus();
-    this.setView(`<h2>✅ ${t('quest_title')}</h2><p class="muted">${currentLang==='zh'?'完成后自动发放金币～':'Coins are added automatically when you finish～'}</p>`+
-      this.questList().map(([k,ico,label,coin])=>`
-        <div class="card quest-row">
+    this.setView(`<h2>✅ ${t('quest_title')}</h2><p class="muted">${currentLang==='zh'?'真正完成后才会自动发放金币，不能空领～':'Coins are paid only after you actually finish～'}</p>`+
+      this.questList().map(([k,ico,label,coin])=>{
+        const prog=this.questProgress(k), ok=done[k];
+        return `<div class="card quest-row">
           <span class="q-ico">${ico}</span>
-          <div style="flex:1"><b>${label}</b><div class="muted">🪙 +${coin}</div></div>
-          <button class="btn ${done[k]?'ghost':'primary'}" style="font-size:13px;padding:8px 14px" ${done[k]?'disabled':''} onclick="App.questGo('${k}')">
-            ${done[k]?'✓ '+t('quest_claimed'):(currentLang==='zh'?'去完成':'Go')}</button>
-        </div>`).join(''));
+          <div style="flex:1"><b>${label}</b><div class="muted">🪙 +${coin} · ${currentLang==='zh'?'今日进度':'Today'} ${Math.min(prog,1)}/1</div></div>
+          <button class="btn ${ok?'ghost':'primary'}" style="font-size:13px;padding:8px 14px" ${ok?'disabled':''} onclick="App.questGo('${k}')">
+            ${ok?'✓ '+t('quest_claimed'):(currentLang==='zh'?'去完成':'Go')}</button>
+        </div>`;
+      }).join(''));
   },
   questGo(k){
     if(k==='checkin') this.go('checkin');
@@ -260,10 +298,11 @@ const App = {
     else if(k==='gomoku'){ this.go('games'); Games.startGomoku(); }
     else if(k==='draw'){ this.go('games'); Games.startDraw('me'); }
   },
-  // called by real actions; pays once per day
+  // called by real actions; requires a real daily action before paying, once per day
   completeQuest(k){
     const done=this.questStatus();
     if(done[k]) return false;
+    if(this.questProgress(k)<1) return false;   // hard gate: must actually have done it
     const q=this.questList().find(x=>x[0]===k); if(!q) return false;
     done[k]=true;
     Store.patchGame({ quests:{ date:Store.todayStr(), done } });
@@ -291,6 +330,7 @@ const App = {
           <span class="muted">${placed.includes(it.id)?t('pick_up'):t('put_in')}</span>
         </div>`).join('')}</div>`);
     this.mountCat();
+    this.bindItemDrag(document.getElementById('placeRoom'));
   },
   togglePlace(id){
     const g=Store.getGame(), placed=[...(g.placed||[])];
@@ -604,6 +644,7 @@ const App = {
       });
       this.chat.messages.push({role:'assistant', content:this.cleanText(reply)|| (currentLang==='zh'?'嗯嗯，我在听。':'Mm, I\'m here.')});
       Store.bumpStat('chats');
+      Store.bumpDaily('chat');
       this.completeQuest('chat');
     }catch(e){
       this.chat.messages.push({role:'assistant', content: currentLang==='zh'?'信号不太好，再说一次？':'Lost signal — say that again?'});
