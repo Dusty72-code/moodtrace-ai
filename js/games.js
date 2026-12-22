@@ -63,6 +63,7 @@ const Games = {
       if(win) Store.addCoins(10);
       Store.bumpStat('draw'); Store.bumpStat('drawCorrect', d.correct);
       Store.addMoment(`${currentLang==='zh'?'你画我猜':'Draw & Guess'} · ${d.correct}/5 ${currentLang==='zh'?'题答对':'correct'}（${d.mode==='me'?'我画猫猜':'猫画我猜'}）`);
+      Store.bumpDaily('draw');
       if(App.completeQuest) App.completeQuest('draw');
       this.setDrawView(`
         <div class="card center">
@@ -254,7 +255,7 @@ const Games = {
       if(this.winAt(b,best.r,best.c,2)){ this.endGomoku(false); return; }
     }
     let full=true; for(let r=0;r<N;r++) for(let c=0;c<N;c++) if(b[r][c]===0) full=false;
-    if(full){ g.over=true; g.msg=currentLang==='zh'?'平局，旗鼓相当～':'A draw — well matched～'; if(App.completeQuest) App.completeQuest('gomoku'); this.renderGomoku(); return; }
+    if(full){ g.over=true; g.msg=currentLang==='zh'?'平局，旗鼓相当～':'A draw — well matched～'; Store.bumpDaily('gomoku'); if(App.completeQuest) App.completeQuest('gomoku'); this.renderGomoku(); return; }
     g.turn=1; this.renderGomoku();
   },
   winAt(b,r,c,who){
@@ -280,6 +281,7 @@ const Games = {
     } else {
       g.msg='🐱 '+(currentLang==='zh'?'小猫赢啦，再来一局？':'The kitten won — rematch?');
     }
+    Store.bumpDaily('gomoku');
     if(App.completeQuest) App.completeQuest('gomoku');
     this.renderGomoku();
   }
