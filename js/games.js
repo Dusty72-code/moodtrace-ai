@@ -1,11 +1,11 @@
 /* Two mini-games with the kitten:
-   1) Draw & Guess (Pictionary) — you draw / cat draws, brush size & color, random word bank,
-      5 rounds, 3 correct => +10 coins.
+   1) Draw & Guess (Pictionary) — you draw / cat draws with real doodle strokes,
+      brush size & color, random word bank, 5 rounds, 3 correct => +10 coins.
    2) Gomoku (five in a row) — 9x9 board, simple AI cat opponent. */
 const Games = {
   WORDS: [
     {zh:'苹果',en:'apple',emoji:'🍎'},{zh:'小猫',en:'cat',emoji:'🐱'},{zh:'太阳',en:'sun',emoji:'☀️'},
-    {zh:'雨伞',en:'umbrella',emoji:'☂️'},{zh:'房子',en:'house',emoji:'🏠'},{zh:' bananas',en:'banana',emoji:'🍌'},
+    {zh:'雨伞',en:'umbrella',emoji:'☂️'},{zh:'房子',en:'house',emoji:'🏠'},{zh:'香蕉',en:'banana',emoji:'🍌'},
     {zh:'爱心',en:'heart',emoji:'❤️'},{zh:'星星',en:'star',emoji:'⭐'},{zh:'花朵',en:'flower',emoji:'🌸'},
     {zh:'蛋糕',en:'cake',emoji:'🍰'},{zh:'小鱼',en:'fish',emoji:'🐟'},{zh:'气球',en:'balloon',emoji:'🎈'},
     {zh:'月亮',en:'moon',emoji:'🌙'},{zh:'树',en:'tree',emoji:'🌳'},{zh:'汽车',en:'car',emoji:'🚗'},
@@ -14,18 +14,44 @@ const Games = {
     {zh:'草莓',en:'strawberry',emoji:'🍓'},{zh:'兔子',en:'rabbit',emoji:'🐰'},{zh:'彩虹',en:'rainbow',emoji:'🌈'}
   ],
   COLOR_LIST:['#4A3B38','#C98F85','#E8A882','#F3D28A','#9FC79B','#9FC1D4','#B9A6D4','#E8B4B0'],
-  // ---- Draw & Guess state ----
-  dg:null, canvas:null, ctx:null, drawing:false,
+  dg:null, canvas:null, ctx:null, drawing:false, hasInk:false,
+
+  // Simple doodle stroke programs (320x240 canvas), drawn by the kitten
+  DOODLES: {
+    '苹果':[['c',160,132,54],['l',160,80,166,60],['e',178,66,16,8],['a',150,82,14,3.4,5.6]],
+    '小猫':[['c',160,130,54],['p',[[116,100],[112,56],[146,84]]],['p',[[204,100],[208,56],[174,84]]],['f',142,124,5],['f',178,124,5],['p',[[154,142],[160,148],[166,142]]],['l',94,138,126,142],['l',94,152,126,150],['l',194,142,226,138],['l',194,150,226,152]],
+    '太阳':[['c',160,120,42],['l',160,52,160,32],['l',160,188,160,208],['l',92,120,72,120],['l',228,120,248,120],['l',112,72,98,58],['l',208,168,222,182],['l',208,72,222,58],['l',112,168,98,182]],
+    '雨伞':[['a',160,126,72,Math.PI,0],['l',160,54,160,186],['a',160,186,16,0,Math.PI],['a',160,126,34,Math.PI,0],['l',88,126,160,54],['l',232,126,160,54]],
+    '房子':[['p',[[92,126],[160,70],[228,126]]],['p',[[108,126],[108,198],[212,198],[212,126]]],['p',[[144,198],[144,152],[176,152],[176,198]]],['c',196,170,4]],
+    '香蕉':[['a',165,120,66,0.3,2.6],['a',172,116,50,0.35,2.5],['l',112,150,106,140],['l',222,148,228,138]],
+    '爱心':[['a',136,104,26,Math.PI,0],['a',184,104,26,Math.PI,0],['p',[[110,104],[160,178],[210,104]]]],
+    '星星':[['p',[[160,52],[176,102],[228,102],[186,134],[202,186],[160,154],[118,186],[134,134],[92,102],[144,102],[160,52]]]],
+    '花朵':[['c',160,90,20],['c',198,118,20],['c',184,160,20],['c',136,160,20],['c',122,118,20],['c',160,130,16],['l',160,150,160,208],['e',140,184,18,9],['e',180,184,18,9]],
+    '蛋糕':[['p',[[104,140],[216,140],[216,200],[104,200],[104,140]]],['a',130,140,24,Math.PI,0],['a',178,140,24,Math.PI,0],['l',160,140,160,100],['f',160,96,6],['l',132,170,188,170]],
+    '小鱼':[['e',150,120,56,34],['p',[[202,120],[240,92],[240,148],[202,120]]],['f',120,112,5],['a',150,120,24,0.3,2.8]],
+    '气球':[['e',160,100,44,54],['p',[[152,154],[160,162],[168,154]]],['p',[[160,162],[152,190],[168,210],[158,226]]]],
+    '月亮':[['a',160,120,58,0.6,5.6],['a',186,120,48,0.8,5.4]],
+    '树':[['p',[[148,198],[148,140],[172,140],[172,198]]],['c',160,110,44],['c',126,132,28],['c',194,132,28]],
+    '汽车':[['p',[[82,160],[96,126],[148,126],[164,104],[216,104],[238,160],[238,184],[82,184],[82,160]]],['c',122,184,18],['c',206,184,18],['p',[[164,104],[164,126],[216,126]]]],
+    '书':[['p',[[160,88],[100,72],[100,180],[160,196]]],['p',[[160,88],[220,72],[220,180],[160,196]]],['l',160,88,160,196],['l',114,104,146,112],['l',114,128,146,136],['l',174,112,206,104],['l',174,136,206,128]],
+    '雪人':[['c',160,152,40],['c',160,98,28],['p',[[132,76],[188,76],[188,84],[132,84]]],['p',[[144,76],[152,54],[168,54],[176,76]]],['f',150,94,3],['f',170,94,3],['p',[[160,102],[176,112],[160,116],[144,112],[160,102]]],['l',160,152,160,188],['l',160,170,144,158],['l',160,170,176,158]],
+    '蝴蝶':[['e',132,104,32,24],['e',188,104,32,24],['e',138,150,24,18],['e',182,150,24,18],['l',160,104,160,168],['l',156,100,140,76],['l',164,100,180,76]],
+    '冰淇淋':[['p',[[128,132],[160,214],[192,132]]],['c',160,116,34],['a',160,116,34,0,Math.PI],['l',132,164,188,164]],
+    '茶杯':[['p',[[112,116],[112,176],[192,176],[192,116]]],['a',204,146,22,-1.4,1.4],['l',96,186,208,186],['p',[[138,100],[134,84],[144,70]]],['p',[[168,100],[164,84],[174,70]]]],
+    '云朵':[['a',126,138,26,Math.PI,0],['a',160,118,36,Math.PI,0],['a',196,138,26,Math.PI,0],['l',100,138,222,138]],
+    '草莓':[['p',[[120,110],[160,190],[200,110]]],['a',160,110,40,Math.PI,0],['p',[[136,104],[160,80],[184,104]]],['l',160,80,160,66],['f',144,132,3],['f',176,132,3],['f',160,150,3]],
+    '兔子':[['c',160,148,44],['e',136,86,14,42],['e',184,86,14,42],['f',144,142,4],['f',176,142,4],['p',[[154,160],[160,166],[166,160]]],['l',108,152,128,154],['l',192,154,212,152]],
+    '彩虹':[['a',160,196,96,Math.PI,0],['a',160,196,76,Math.PI,0],['a',160,196,56,Math.PI,0],['a',160,196,36,Math.PI,0]]
+  },
 
   pickWords(n){
-    const pool=[...this.WORDS];
-    const out=[];
+    const pool=[...this.WORDS], out=[];
     for(let i=0;i<n && pool.length;i++) out.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
     return out;
   },
   startDraw(which){
     const words=this.pickWords(5);
-    this.dg={ mode:which, words, idx:0, correct:0, answered:false, color:this.COLOR_LIST[0], size:4 };
+    this.dg={ mode:which, words, idx:0, correct:0, color:this.COLOR_LIST[0], size:4 };
     this.renderDraw();
   },
   word(w){ return currentLang==='zh'?w.zh:w.en; },
@@ -34,10 +60,10 @@ const Games = {
     const d=this.dg, done=d.idx>=d.words.length;
     if(done){
       const win=d.correct>=3;
-      const reward=win?10:0;
-      if(reward) Store.addCoins(reward);
+      if(win) Store.addCoins(10);
       Store.bumpStat('draw'); Store.bumpStat('drawCorrect', d.correct);
       Store.addMoment(`${currentLang==='zh'?'你画我猜':'Draw & Guess'} · ${d.correct}/5 ${currentLang==='zh'?'题答对':'correct'}（${d.mode==='me'?'我画猫猜':'猫画我猜'}）`);
+      if(App.completeQuest) App.completeQuest('draw');
       this.setDrawView(`
         <div class="card center">
           <div style="font-size:46px">${win?'🎉':'🐱'}</div>
@@ -48,11 +74,8 @@ const Games = {
         </div>`);
       return;
     }
-    const w=d.words[d.idx];
-    const isMe = d.mode==='me';
-    // build 4 choices for the guesser
-    const opts=[w];
-    const others=this.WORDS.filter(x=>x!==w);
+    const w=d.words[d.idx], isMe=d.mode==='me';
+    const opts=[w], others=this.WORDS.filter(x=>x!==w);
     for(let i=0;i<3 && others.length;i++) opts.push(others.splice(Math.floor(Math.random()*others.length),1)[0]);
     opts.sort(()=>Math.random()-0.5);
     const tools=`
@@ -81,12 +104,22 @@ const Games = {
         ${isMe?`<button class="btn primary block" style="margin-top:10px" onclick="Games.catGuess('${this.word(w).replace(/'/g,"\\'")}')">${currentLang==='zh'?'画好了，让小猫猜':'Done — let the kitten guess'}</button>`:''}
       </div>`);
     this.bindCanvas();
-    if(!isMe) this.catDraw(w); // kitten draws a simple doodle to hint
+    this.hasInk=false;
+    if(!isMe) this.catDraw(w);
   },
   setDrawView(html){ document.getElementById('view').innerHTML=html; window.scrollTo(0,0); },
-  setColor(c){ this.dg.color=c; this.renderDraw(); },
-  setSize(s){ this.dg.size=s; this.renderDraw(); },
-  clearCanvas(){ if(this.ctx) this.ctx.clearRect(0,0,320,240); },
+  // update tool selection WITHOUT rebuilding the canvas (keeps the drawing!)
+  setColor(c){
+    this.dg.color=c;
+    const idx=this.COLOR_LIST.indexOf(c);
+    document.querySelectorAll('.swatch').forEach((el,i)=>el.classList.toggle('sel',i===idx));
+  },
+  setSize(s){
+    this.dg.size=s;
+    const arr=[2,4,8,14], idx=arr.indexOf(s);
+    document.querySelectorAll('.size-btn').forEach((el,i)=>el.classList.toggle('sel',i===idx));
+  },
+  clearCanvas(){ if(this.ctx){ this.ctx.clearRect(0,0,320,240); this.hasInk=false; } },
 
   bindCanvas(){
     const cv=document.getElementById('drawCanvas'); if(!cv) return;
@@ -94,7 +127,7 @@ const Games = {
     this.ctx.lineCap='round'; this.ctx.lineJoin='round';
     const pos=e=>{ const r=cv.getBoundingClientRect(), p=e.touches?e.touches[0]:e;
       return { x:(p.clientX-r.left)*cv.width/r.width, y:(p.clientY-r.top)*cv.height/r.height }; };
-    const down=e=>{ e.preventDefault(); this.drawing=true;
+    const down=e=>{ e.preventDefault(); this.drawing=true; this.hasInk=true;
       const p=pos(e); this.ctx.beginPath(); this.ctx.moveTo(p.x,p.y); };
     const move=e=>{ if(!this.drawing) return; e.preventDefault();
       const p=pos(e); this.ctx.strokeStyle=this.dg.color; this.ctx.lineWidth=this.dg.size;
@@ -106,31 +139,55 @@ const Games = {
     cv.addEventListener('touchend',up);
   },
 
-  // kitten "guesses" what you drew (generous, ~70% hit so 3/5 is achievable)
+  // kitten guesses what you drew — needs at least a stroke, ~72% hit so 3/5 is achievable
   catGuess(word){
     const d=this.dg, box=document.getElementById('catGuess');
+    if(!this.hasInk){
+      if(box) box.innerHTML=currentLang==='zh'?'🐱 你还没画呢，先画两笔吧～':'🐱 Draw a little something first～';
+      return;
+    }
     const ok=Math.random()<0.72;
     if(ok){
       d.correct++;
-      if(box) box.innerHTML=`🐱 ${currentLang==='zh'?'喵！是「'+word+'」对不对～':'Meow! Is it "'+word+'"? ✓'}`;
+      if(box) box.innerHTML=`🐱 ${currentLang==='zh'?'喵！是「'+word+'」对不对～ ✓':'Meow! Is it "'+word+'"? ✓'}`;
     } else {
-      const wrong=this.WORDS.filter(x=>this.word(x)!==word)[Math.floor(Math.random()*20)];
+      const wrong=this.WORDS.filter(x=>this.word(x)!==word)[Math.floor(Math.random()*this.WORDS.length)];
       if(box) box.innerHTML=`🐱 ${currentLang==='zh'?'唔…是「'+this.word(wrong)+'」吗？':'Hmm… is it "'+this.word(wrong)+'"?'} <span class="muted">(${currentLang==='zh'?'正确答案是':'it was'} ${word})</span>`;
     }
-    setTimeout(()=>{ d.idx++; this.renderDraw(); }, 1400);
+    setTimeout(()=>{ d.idx++; this.renderDraw(); }, 1500);
   },
-  guess(ok, picked){
+  guess(ok){
     const d=this.dg;
     if(ok){ d.correct++; App.toast(currentLang==='zh'?'猜对啦！':'Correct!'); }
     else App.toast(currentLang==='zh'?'不对哦～':'Not quite～');
     d.idx++; this.renderDraw();
   },
-  // kitten draws a simple doodle hint for the word
+
+  // kitten draws real doodle strokes on the canvas (not an emoji)
   catDraw(w){
     const ctx=this.ctx; if(!ctx) return;
+    const prog=this.DOODLES[w.zh]||this.DOODLES['小猫'];
     ctx.clearRect(0,0,320,240);
-    ctx.font='96px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
-    ctx.fillText(w.emoji||'🐱',160,120);
+    ctx.strokeStyle='#7A6A5E'; ctx.fillStyle='#C98F85';
+    ctx.lineWidth=3; ctx.lineCap='round'; ctx.lineJoin='round';
+    // reveal stroke by stroke for a "kitten is drawing" feel
+    let k=0;
+    const step=()=>{
+      ctx.clearRect(0,0,320,240);
+      ctx.strokeStyle='#7A6A5E'; ctx.fillStyle='#C98F85'; ctx.lineWidth=3;
+      for(let i=0;i<Math.min(k,prog.length);i++){
+        const cmd=prog[i], t=cmd[0]; ctx.beginPath();
+        if(t==='c'){ ctx.arc(cmd[1],cmd[2],cmd[3],0,Math.PI*2); ctx.stroke(); }
+        else if(t==='e'){ ctx.ellipse(cmd[1],cmd[2],cmd[3],cmd[4],0,0,Math.PI*2); ctx.stroke(); }
+        else if(t==='a'){ ctx.arc(cmd[1],cmd[2],cmd[3],cmd[4],cmd[5]); ctx.stroke(); }
+        else if(t==='l'){ ctx.moveTo(cmd[1],cmd[2]); ctx.lineTo(cmd[3],cmd[4]); ctx.stroke(); }
+        else if(t==='p'){ ctx.moveTo(cmd[1][0],cmd[1][1]); for(let i=1;i<cmd[1].length;i++) ctx.lineTo(cmd[1][i][0],cmd[1][i][1]); ctx.stroke(); }
+        else if(t==='f'){ ctx.arc(cmd[1],cmd[2],cmd[3],0,Math.PI*2); ctx.fill(); }
+      }
+      k++;
+      if(k<=prog.length) setTimeout(step, 90);
+    };
+    step();
   },
 
   // ---- Gomoku (9x9) ----
@@ -167,7 +224,6 @@ const Games = {
   catMove(){
     const g=this.gomoku; if(!g || g.over) return;
     const N=9, b=g.board;
-    // 1) win if can, 2) block player, 3) take center / near existing stones
     let best=null;
     const scan=who=>{
       for(let r=0;r<N;r++) for(let c=0;c<N;c++){
@@ -198,7 +254,7 @@ const Games = {
       if(this.winAt(b,best.r,best.c,2)){ this.endGomoku(false); return; }
     }
     let full=true; for(let r=0;r<N;r++) for(let c=0;c<N;c++) if(b[r][c]===0) full=false;
-    if(full){ g.over=true; g.msg=currentLang==='zh'?'平局，旗鼓相当～':'A draw — well matched～'; this.renderGomoku(); return; }
+    if(full){ g.over=true; g.msg=currentLang==='zh'?'平局，旗鼓相当～':'A draw — well matched～'; if(App.completeQuest) App.completeQuest('gomoku'); this.renderGomoku(); return; }
     g.turn=1; this.renderGomoku();
   },
   winAt(b,r,c,who){
@@ -224,6 +280,7 @@ const Games = {
     } else {
       g.msg='🐱 '+(currentLang==='zh'?'小猫赢啦，再来一局？':'The kitten won — rematch?');
     }
+    if(App.completeQuest) App.completeQuest('gomoku');
     this.renderGomoku();
   }
 };
