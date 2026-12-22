@@ -1,14 +1,61 @@
 /* Static version data layer: localStorage + direct Volcengine API (no backend). */
 const Store = {
-  K: { profile:'mt2_profile', logs:'mt2_logs', reports:'mt2_reports', key:'mt2_key', model:'mt2_model', base:'mt2_base' },
+  K: { profile:'mt2_profile', logs:'mt2_logs', reports:'mt2_reports', key:'mt2_key', model:'mt2_model', base:'mt2_base', game:'mt3_game' },
   async init(){
     this.profile=this.get('profile',null);
     this.logs=this.get('logs',[]);
     this.reports=this.get('reports',[]);
+    this.game=this.getGame();
     return this.profile;
   },
   get(k, def){ try{ const v=localStorage.getItem(this.K[k]); return v?JSON.parse(v):def; }catch(e){ return def; } },
   set(k,v){ localStorage.setItem(this.K[k], JSON.stringify(v)); },
+
+  // ---- pet-game state (coins, room, inventory, quests, stats) ----
+  defaultGame(){
+    return {
+      coins: 30,
+      breed: 'calico',          // calico | tabby | orange | tuxedo
+      owned: ['sofa'],          // item ids owned (in warehouse or placed)
+      placed: ['sofa'],         // item ids currently placed in the room
+      outfit: '',               // equipped clothing id
+      ownedActions: [],         // shop-bought action ids
+      checkin: { last:'', streak:0, total:0 },
+      quests: { date:'', done:{} },
+      stats: { since:'', chats:0, gomoku:0, gomokuWins:0, draw:0, drawCorrect:0, letters:0, moments:[] },
+      music: true
+    };
+  },
+  getGame(){
+    const g=this.get('game',null);
+    const d=this.defaultGame();
+    if(!g || typeof g!=='object') return d;
+    const out={...d,...g};
+    out.checkin={...d.checkin,...(g.checkin||{})};
+    out.quests={...d.quests,...(g.quests||{})};
+    out.stats={...d.stats,...(g.stats||{})};
+    if(!Array.isArray(out.owned)) out.owned=['sofa'];
+    if(!Array.isArray(out.placed)) out.placed=['sofa'];
+    if(!Array.isArray(out.ownedActions)) out.ownedActions=[];
+    if(!Array.isArray(out.stats.moments)) out.stats.moments=[];
+    return out;
+  },
+  saveGame(){ this.game=this.getGame(); this.set('game',this.game); return this.game; },
+  patchGame(p){ const g=this.getGame(); Object.assign(g,p); this.set('game',g); this.game=g; return g; },
+  addCoins(n){ const g=this.getGame(); g.coins=Math.max(0,(g.coins||0)+n); this.set('game',g); this.game=g; return g.coins; },
+  todayStr(){ return new Date().toISOString().slice(0,10); },
+  bumpStat(key, by){
+    const g=this.getGame(); g.stats[key]=(g.stats[key]||0)+(by||1);
+    if(!g.stats.since) g.stats.since=this.todayStr();
+    this.set('game',g); this.game=g; return g.stats[key];
+  },
+  addMoment(text){
+    const g=this.getGame();
+    g.stats.moments=g.stats.moments||[];
+    g.stats.moments.push({text, at:new Date().toISOString()});
+    if(g.stats.moments.length>40) g.stats.moments=g.stats.moments.slice(-40);
+    this.set('game',g); this.game=g;
+  },
 
   // config (stored on this device)
   getConfig(){ return { api_key:this.get('key',''), base_url:this.get('base','https://ark.cn-beijing.volces.com/api/v3'), model:this.get('model','doubao-seed-2-1-lite-260915') }; },
@@ -39,8 +86,7 @@ const Store = {
     let traits=(profile||{}).traits||[]; if(typeof traits==='string') traits=[traits];
     const tt=lang==='zh'?traits.join('、'):traits.join(', ');
     if(lang==='zh'){
-      const id = persona==='pet' ? `你是「${name}」，一只圆滚滚的小团子，用户的伙伴。`
-        : `你是「${name}」，用户的${role||'好朋友'}。`;
+      const id = `你是「${name}」，用户认领的一只可爱小猫，用户的伙伴。`;
       const head=id+`性格：${tt||'温柔'}。用这个性格说话，别端着，别说自己是AI。\n`;
       if(mode==='chat') return head+
         `像微信聊天回一句，一两句口语，别超40字。别总结、别安慰、别书面语、别提"情绪"，偶尔问个具体小问题。只输出你说出口的话，严禁括号和动作描写。`;
@@ -62,8 +108,7 @@ const Store = {
 【标签】标签1｜标签2｜标签3
 【分数】3`;
     }
-    const id = persona==='pet' ? `You are ${name}, a round little dango, the user's companion.`
-      : `You are ${name}, the user's ${role||'close friend'}.`;
+    const id = `You are ${name}, a cute kitten the user adopted — their companion.`;
     const head=id+` Personality: ${tt||'gentle'}. Talk like a real person, never say you're an AI.\n`;
     if(mode==='chat') return head+
       `Reply like a casual text: one or two short colloquial sentences, under 25 words. No summarizing, no analysis, no therapy talk, no pep-talk endings. Only the words you say — NO parentheses, actions in brackets, asterisks or stage directions.`;
