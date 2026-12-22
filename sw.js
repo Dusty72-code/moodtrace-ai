@@ -1,5 +1,6 @@
-const CACHE = 'moodtrace-static-v9-doodle';
+const CACHE = 'moodtrace-static-v10-3d';
 const ASSETS = ['./','./index.html','./manifest.json','./css/style.css','./css/animations.css','./css/kitten.css',
+  './lib/three.min.js',
   './js/i18n.js','./js/store.js','./js/catalog.js','./js/cat.js','./js/music.js','./js/games.js','./js/voice.js','./js/app.js',
   './icons/icon-192.png','./icons/icon-512.png'];
 self.addEventListener('install', e => {
