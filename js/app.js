@@ -104,8 +104,9 @@ const App = {
     await Store.saveProfile(profile);
     Store.patchGame({ breed:this.setup.breed, stats:{...Store.getGame().stats, since:Store.todayStr()} });
     this.profile=profile;
-    this.toast(t('welcome_title'));
     this.go('home');
+    this.toast(currentLang==='zh'?`🐾 欢迎 ${name} 来到你的小家～`:`🐾 ${name} is happy to meet you～`);
+    setTimeout(()=>{ const b=document.getElementById('catBubble'); if(b) b.textContent=currentLang==='zh'?'喵～以后请多关照！':'Meow～ let\'s be friends!'; Cat.play('开心蹦'); }, 400);
   },
 
   esc(s){ return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); },
@@ -223,9 +224,9 @@ const App = {
     const yest=new Date(); yest.setDate(yest.getDate()-1);
     const streak=g.checkin.last===yest.toISOString().slice(0,10)?(g.checkin.streak||0)+1:1;
     Store.patchGame({ checkin:{ last:today, streak, total:(g.checkin.total||0)+1 } });
-    Store.addCoins(10);
     Store.addMoment(currentLang==='zh'?'连续签到 '+streak+' 天':'Checked in for '+streak+' days in a row');
-    this.toast('🪙 +10'); this.renderCheckin();
+    this.completeQuest('checkin');
+    this.renderCheckin();
   },
 
   // ---------- daily quests ----------
@@ -244,26 +245,33 @@ const App = {
   },
   renderQuests(){
     const done=this.questStatus();
-    this.setView(`<h2>✅ ${t('quest_title')}</h2>`+
+    this.setView(`<h2>✅ ${t('quest_title')}</h2><p class="muted">${currentLang==='zh'?'完成后自动发放金币～':'Coins are added automatically when you finish～'}</p>`+
       this.questList().map(([k,ico,label,coin])=>`
         <div class="card quest-row">
           <span class="q-ico">${ico}</span>
           <div style="flex:1"><b>${label}</b><div class="muted">🪙 +${coin}</div></div>
-          <button class="btn ${done[k]?'ghost':'primary'}" style="font-size:13px;padding:8px 14px" ${done[k]?'disabled':''} onclick="App.claimQuest('${k}')">
-            ${done[k]?t('quest_claimed'):t('quest_claim')}</button>
+          <button class="btn ${done[k]?'ghost':'primary'}" style="font-size:13px;padding:8px 14px" ${done[k]?'disabled':''} onclick="App.questGo('${k}')">
+            ${done[k]?'✓ '+t('quest_claimed'):(currentLang==='zh'?'去完成':'Go')}</button>
         </div>`).join(''));
   },
-  claimQuest(k){
+  questGo(k){
+    if(k==='checkin') this.go('checkin');
+    else if(k==='chat') this.startChat();
+    else if(k==='gomoku'){ this.go('games'); Games.startGomoku(); }
+    else if(k==='draw'){ this.go('games'); Games.startDraw('me'); }
+  },
+  // called by real actions; pays once per day
+  completeQuest(k){
     const done=this.questStatus();
-    if(done[k]) return;
-    const q=this.questList().find(x=>x[0]===k); if(!q) return;
-    if(k==='checkin' && Store.getGame().checkin.last!==Store.todayStr()){
-      this.toast(currentLang==='zh'?'先去签到吧～':'Check in first～'); this.go('checkin'); return;
-    }
+    if(done[k]) return false;
+    const q=this.questList().find(x=>x[0]===k); if(!q) return false;
     done[k]=true;
     Store.patchGame({ quests:{ date:Store.todayStr(), done } });
     Store.addCoins(q[3]);
-    this.toast('🪙 +'+q[3]); this.renderQuests();
+    this.toast(q[1]+' 🪙 +'+q[3]);
+    if(this.view==='quests') this.renderQuests();
+    this.refreshCoin();
+    return true;
   },
 
   // ---------- room placement / warehouse ----------
@@ -366,7 +374,10 @@ const App = {
     const g=Store.getGame(), s=g.stats||{};
     const days=s.since?Math.max(1,Math.floor((Date.now()-new Date(s.since).getTime())/86400000)+1):1;
     const moments=s.moments||[];
-    const best=moments.length?moments[moments.length-1].text:(currentLang==='zh'?'故事才刚刚开始，今天就是第一章～':'The story just began — today is chapter one～');
+    // pick the most meaningful moment: prefer a win or a good draw round
+    const highlight=moments.find(m=>/赢|won|wrote|信|答对|correct/.test(m.text)) || moments[moments.length-1];
+    const best=highlight?highlight.text:(currentLang==='zh'?'故事才刚刚开始，今天就是第一章～':'The story just began — today is chapter one～');
+    const recent=moments.slice(-4).reverse();
     this.setView(`
       <h2>📖 ${t('story_title')}</h2>
       <div class="story-hero">
@@ -382,6 +393,9 @@ const App = {
         <div class="story-stat"><b>${s.letters||0}</b><span>${t('story_letters')}</span></div>
       </div>
       <div class="card"><h3>💛 ${t('story_moment')}</h3><p>${this.esc(best)}</p></div>
+      ${recent.length?`<div class="card"><h3>🕰 ${currentLang==='zh'?'最近的回忆':'Recent memories'}</h3>${
+        recent.map(m=>`<p style="border-left:3px solid var(--rose);padding-left:10px;margin:8px 0">${this.esc(m.text)}</p>`).join('')
+      }</div>`:''}
       <button class="btn ${Music.on?'primary':'ghost'} block" onclick="App.toggleMusic()">
         🎵 ${Music.on?t('story_music_on'):t('story_music_off')}</button>`);
   },
@@ -390,6 +404,12 @@ const App = {
     Store.patchGame({ music:on });
     this.toast(on?'🎵 ♪':'♪');
     this.renderStory();
+  },
+  toggleMusicFrom(from){
+    const on=Music.toggle();
+    Store.patchGame({ music:on });
+    this.toast(on?'🎵 ♪':'♪');
+    if(from==='settings') this.renderSettings(); else this.renderStory();
   },
 
   // ---------- diary hub (calendar + journal + weekly) ----------
@@ -584,6 +604,7 @@ const App = {
       });
       this.chat.messages.push({role:'assistant', content:this.cleanText(reply)|| (currentLang==='zh'?'嗯嗯，我在听。':'Mm, I\'m here.')});
       Store.bumpStat('chats');
+      this.completeQuest('chat');
     }catch(e){
       this.chat.messages.push({role:'assistant', content: currentLang==='zh'?'信号不太好，再说一次？':'Lost signal — say that again?'});
       if(String(e).includes('no_key')) this.toast(t('set_api_no'));
@@ -822,6 +843,12 @@ const App = {
         <h3>🔄 ${currentLang==='zh'?'回到最开始':'Start over'}</h3>
         <p class="muted">${currentLang==='zh'?'清空小猫设定、金币和所有记录，回到认领小猫的界面。':'Reset your kitten, coins and all records, back to the adoption screen.'}</p>
         <button class="btn primary block" style="margin-top:10px" onclick="App.confirmResetAll()">${currentLang==='zh'?'重新认领小猫':'Adopt a new kitten'}</button>
+      </div>
+      <div class="card">
+        <h3>🎵 ${t('story_music')}</h3>
+        <div class="row" style="margin-top:10px">
+          <button class="btn ${Music.on?'primary':'ghost'}" onclick="App.toggleMusicFrom('settings')">${Music.on?t('story_music_on'):t('story_music_off')}</button>
+        </div>
       </div>
       <div class="soft center"><p>${t('install_hint')}</p></div>`);
   },
