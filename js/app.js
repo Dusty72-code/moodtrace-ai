@@ -70,7 +70,7 @@ const App = {
       <div class="breed-grid">${breeds.map(b=>{
         const c=Catalog.cats[b];
         return `<div class="breed-card ${s.breed===b?'sel':''}" onclick="App.pickBreed('${b}')">
-          <img src="${Cat.portrait(b)}" alt="${c.name}" style="width:100%;height:88px;object-fit:contain;display:block">
+          <img data-breed="${b}" src="${Cat.portrait(b)}" alt="${c.name}" style="width:100%;height:88px;object-fit:contain;display:block">
           <b>${currentLang==='zh'?c.name:c.en}</b></div>`;
       }).join('')}</div>
       <div class="card">
@@ -80,6 +80,15 @@ const App = {
           <div class="chips">${['gentle','lively','clingy','shy','playful','calm','sunny','foodie','goofy','tsundere'].map(k=>`<div class="chip ${s.traits.includes(k)?'sel':''}" onclick="App.toggleTrait('${k}',this)">${tr('traits',k)}</div>`).join('')}</div></div>
       </div>
       <button class="btn primary block big" onclick="App.finishSetup()">${t('adopt_btn')}</button>`);
+    if(!Object.keys(Cat._portraitCache).length){
+      Cat.preloadPortraits(()=>{
+        document.querySelectorAll('.breed-card img').forEach(img=>{
+          const u=Cat._portraitCache[img.dataset.breed]; if(u) img.src=u;
+        });
+        const sv=document.querySelector('.story-hero img');
+        if(sv) sv.src=Cat.svg().match(/src="([^"]+)"/)?.[1]||sv.src;
+      });
+    }
   },
   pickBreed(b){ this.setup.breed=b; this.showSetup(); },
   toggleTrait(k, el){
