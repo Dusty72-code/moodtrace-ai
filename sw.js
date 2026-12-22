@@ -1,6 +1,6 @@
-const CACHE = 'moodtrace-static-v7-pcm';
-const ASSETS = ['./','./index.html','./manifest.json','./css/style.css','./css/animations.css',
-  './js/i18n.js','./js/store.js','./js/avatar.js','./js/pet.js','./js/voice.js','./js/app.js',
+const CACHE = 'moodtrace-static-v8-kitten';
+const ASSETS = ['./','./index.html','./manifest.json','./css/style.css','./css/animations.css','./css/kitten.css',
+  './js/i18n.js','./js/store.js','./js/catalog.js','./js/cat.js','./js/music.js','./js/games.js','./js/voice.js','./js/app.js',
   './icons/icon-192.png','./icons/icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
