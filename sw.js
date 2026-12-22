@@ -1,4 +1,4 @@
-const CACHE = 'moodtrace-static-v8-kitten';
+const CACHE = 'moodtrace-static-v9-doodle';
 const ASSETS = ['./','./index.html','./manifest.json','./css/style.css','./css/animations.css','./css/kitten.css',
   './js/i18n.js','./js/store.js','./js/catalog.js','./js/cat.js','./js/music.js','./js/games.js','./js/voice.js','./js/app.js',
   './icons/icon-192.png','./icons/icon-512.png'];
