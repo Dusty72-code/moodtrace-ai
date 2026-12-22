@@ -22,6 +22,7 @@ const Store = {
       ownedActions: [],         // shop-bought action ids
       checkin: { last:'', streak:0, total:0 },
       quests: { date:'', done:{} },
+      daily: { date:'', chat:0, gomoku:0, draw:0, checkin:0 },
       stats: { since:'', chats:0, gomoku:0, gomokuWins:0, draw:0, drawCorrect:0, letters:0, moments:[] },
       music: true
     };
@@ -33,6 +34,7 @@ const Store = {
     const out={...d,...g};
     out.checkin={...d.checkin,...(g.checkin||{})};
     out.quests={...d.quests,...(g.quests||{})};
+    out.daily={...d.daily,...(g.daily||{})};
     out.stats={...d.stats,...(g.stats||{})};
     if(!Array.isArray(out.owned)) out.owned=['sofa'];
     if(!Array.isArray(out.placed)) out.placed=['sofa'];
@@ -48,6 +50,13 @@ const Store = {
     const g=this.getGame(); g.stats[key]=(g.stats[key]||0)+(by||1);
     if(!g.stats.since) g.stats.since=this.todayStr();
     this.set('game',g); this.game=g; return g.stats[key];
+  },
+  // real daily action counter — quests are unlocked from these, never from a tap
+  bumpDaily(key){
+    const g=this.getGame(), today=this.todayStr();
+    if(g.daily.date!==today) g.daily={date:today,chat:0,gomoku:0,draw:0,checkin:0};
+    g.daily[key]=(g.daily[key]||0)+1;
+    this.set('game',g); this.game=g; return g.daily[key];
   },
   addMoment(text){
     const g=this.getGame();
