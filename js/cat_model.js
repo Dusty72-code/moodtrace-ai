@@ -474,14 +474,16 @@ const CatModel = (function () {
     Object.values(legs).forEach(l => { l.userData.rest = l.rotation.clone(); l.userData.restPos = l.position.clone(); });
 
     // ---------------- tail ----------------
+    // 一条连续的渐细长尾巴：从屁股（臀部正中偏左）向后下方垂落，再贴着地面往左后方铺开
     const tailSegs = [];
-    const TAIL_N = 6, TAIL_LEN = 0.104, TAIL_R = [0.060, 0.058, 0.055, 0.051, 0.047, 0.042];
-    let tailParent = new T.Group(); tailParent.position.set(0.105, -0.250, -0.055);
-    // 默认尾巴从左侧屁股垂下来，贴着地面往左后方摆（躺在地上），由行动画的 tw 在水平面左右轻摆
-    tailParent.rotation.y = -Math.PI / 2 + 0.72; body.add(tailParent);
+    const TAIL_N = 8, TAIL_LEN = 0.076, TAIL_R = [0.055, 0.052, 0.049, 0.046, 0.043, 0.040, 0.036, 0.030];
+    const tailRoot = new T.Group(); tailRoot.position.set(0.070, -0.045, -0.128);
+    tailRoot.rotation.y = -Math.PI / 2 + 0.72; body.add(tailRoot);
+    let tailParent = new T.Group(); tailParent.rotation.x = -0.52; tailRoot.add(tailParent);
     for (let i = 0; i < TAIL_N; i++) {
       const j = new T.Group(); j.position.set(0, 0, i === 0 ? 0 : -TAIL_LEN);
-      const m = part(sphereMesh(TAIL_R[i], TAIL_R[i], TAIL_LEN * 0.66, toon(P.hex.tail[i]), 18, 14), null, 1.09);
+      // 每节拉长成胶囊状并与下一节大幅重叠，拼接后是一条光滑的渐细长条
+      const m = part(sphereMesh(TAIL_R[i], TAIL_R[i], TAIL_LEN * 0.86, toon(P.hex.tail[Math.min(i, P.hex.tail.length - 1)]), 20, 14), null, 1.085);
       m.position.z = -TAIL_LEN * 0.5; j.add(m);
       tailParent.add(j); tailSegs.push(j); tailParent = j;
     }

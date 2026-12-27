@@ -140,22 +140,55 @@ const Games = {
     cv.addEventListener('touchend',up);
   },
 
-  // kitten guesses what you drew — needs at least a stroke, ~72% hit so 3/5 is achievable
-  catGuess(word){
+  // kitten guesses what you drew — 接了 AI 时把画布当图片发给模型看图猜；没配 Key 时退回本地粗略判断并提示
+  async catGuess(word){
     const d=this.dg, box=document.getElementById('catGuess');
     if(!this.hasInk){
       if(box) box.innerHTML=currentLang==='zh'?'🐱 你还没画呢，先画两笔吧～':'🐱 Draw a little something first～';
       return;
     }
-    const ok=Math.random()<0.72;
+    const zh=currentLang==='zh';
+    if(box) box.innerHTML=zh?'🐱 小猫歪着头认真看着…':'🐱 The kitten squints at your drawing…';
+    const names=this.WORDS.map(x=>zh?x.zh:x.en);
+    let aiWord=null, usedAI=false;
+    try{
+      const cfg=Store.getConfig();
+      if(cfg.api_key){
+        // 白底快照，避免透明背景被模型当成黑图
+        const cv=this.canvas;
+        const tmp=document.createElement('canvas'); tmp.width=320; tmp.height=240;
+        const tc=tmp.getContext('2d'); tc.fillStyle='#ffffff'; tc.fillRect(0,0,320,240); tc.drawImage(cv,0,0);
+        const img=tmp.toDataURL('image/png');
+        const prompt=zh
+          ? `这是一张手绘的简笔画。请从下面的候选词里选出最像的一个（只能选一个）：${names.join('、')}`
+          : `This is a hand-drawn doodle. Pick the single most likely word from: ${names.join(', ')}`;
+        const reply=await Store.chat([{role:'user',content:prompt}], 'guess', img);
+        const hit=names.find(n=>reply.indexOf(n)>=0);
+        if(hit){ aiWord=hit; usedAI=true; }
+      }
+    }catch(err){ console.warn('catGuess AI failed', err); }
+    let ok;
+    if(usedAI){
+      ok=(aiWord===word);
+      if(!ok) aiWord=aiWord||this.word(this.WORDS[Math.floor(Math.random()*this.WORDS.length)]);
+    } else {
+      // 没有 API Key：无法真正看图，给一个偏保守的随机结果，并提示配置 Key 后可以真正识别
+      ok=Math.random()<0.35;
+    }
     if(ok){
       d.correct++;
-      if(box) box.innerHTML=`🐱 ${currentLang==='zh'?'喵！是「'+word+'」对不对～ ✓':'Meow! Is it "'+word+'"? ✓'}`;
+      if(box) box.innerHTML=`🐱 ${zh?'喵！是「'+word+'」对不对～ ✓':'Meow! Is it "'+word+'"? ✓'}`;
     } else {
-      const wrong=this.WORDS.filter(x=>this.word(x)!==word)[Math.floor(Math.random()*this.WORDS.length)];
-      if(box) box.innerHTML=`🐱 ${currentLang==='zh'?'唔…是「'+this.word(wrong)+'」吗？':'Hmm… is it "'+this.word(wrong)+'"?'} <span class="muted">(${currentLang==='zh'?'正确答案是':'it was'} ${word})</span>`;
+      let wrong=aiWord;
+      if(!wrong){
+        const pool=names.filter(n=>n!==word);
+        wrong=pool[Math.floor(Math.random()*pool.length)];
+      }
+      const tip=(!usedAI && !Store.getConfig().api_key)
+        ? `<div class="muted" style="font-size:12px;margin-top:4px">${zh?'（在「设置 → AI 设置」里填 API Key 后，小猫就能真正看图猜画啦）':'(Add an API key in Settings → AI to let the kitten actually see your drawing)'}</div>`:'';
+      if(box) box.innerHTML=`🐱 ${zh?'唔…是「'+wrong+'」吗？':'Hmm… is it "'+wrong+'"?'} <span class="muted">(${zh?'正确答案是':'it was'} ${word})</span>${tip}`;
     }
-    setTimeout(()=>{ d.idx++; this.renderDraw(); }, 1500);
+    setTimeout(()=>{ d.idx++; this.renderDraw(); }, 1600);
   },
   guess(ok){
     const d=this.dg;
@@ -224,8 +257,27 @@ const Games = {
   },
   catMove(){
     const g=this.gomoku; if(!g || g.over) return;
-    const N=9, b=g.board;
-    let best=null;
+    const N=9, b=g.board, dirs=[[1,0],[0,1],[1,1],[1,-1]];
+    // 某个空位落子后，这一子对 who 一方的棋型价值（连子长度 + 两端开口）
+    const lineScore=(r,c,who)=>{
+      let total=0;
+      for(const [dr,dc] of dirs){
+        let len=1, open=0;
+        for(const s of [1,-1]){
+          let rr=r+dr*s, cc=c+dc*s;
+          while(rr>=0&&rr<N&&cc>=0&&cc<N&&b[rr][cc]===who){ len++; rr+=dr*s; cc+=dc*s; }
+          if(rr>=0&&rr<N&&cc>=0&&cc<N&&b[rr][cc]===0) open++;
+        }
+        let sc=0;
+        if(len>=5) sc=1e8;
+        else if(len===4) sc=open===2?5e4:(open===1?8e3:0);
+        else if(len===3) sc=open===2?6e3:(open===1?600:0);
+        else if(len===2) sc=open===2?260:(open===1?40:0);
+        else sc=open===2?12:0;
+        total+=sc;
+      }
+      return total;
+    };
     const scan=who=>{
       for(let r=0;r<N;r++) for(let c=0;c<N;c++){
         if(b[r][c]!==0) continue;
@@ -234,21 +286,28 @@ const Games = {
       }
       return null;
     };
-    best=scan(2) || scan(1);
+    let best=scan(2) || scan(1); // 自己能五连先赢；对方要五连必须堵
     if(!best){
-      const cand=[];
+      let bestScore=-1, cands=[];
       for(let r=0;r<N;r++) for(let c=0;c<N;c++){
         if(b[r][c]!==0) continue;
-        let score=0;
-        for(let dr=-1;dr<=1;dr++) for(let dc=-1;dc<=1;dc++){
+        // 只考虑已有棋子附近的空位，开局下天元
+        let near=false;
+        for(let dr=-2;dr<=2&&!near;dr++) for(let dc=-2;dc<=2;dc++){
           const nr=r+dr,nc=c+dc;
-          if(nr>=0&&nr<N&&nc>=0&&nc<N&&b[nr][nc]!==0) score++;
+          if(nr>=0&&nr<N&&nc>=0&&nc<N&&b[nr][nc]!==0){ near=true; break; }
         }
-        score += (r===4&&c===4)?2:0;
-        cand.push({r,c,score});
+        if(!near) continue;
+        const atk=lineScore(r,c,2), def=lineScore(r,c,1);
+        // 防守权重略高：对方活三/冲四必须优先封堵；自己成四/活三时进攻略占优
+        let score=atk*1.05+def*1.25;
+        score+=(r===4&&c===4)?6:0;
+        score+=Math.random()*2; // 同分时带点随机，不死板
+        if(score>bestScore){ bestScore=score; cands=[{r,c}]; }
+        else if(Math.abs(score-bestScore)<0.001){ cands.push({r,c}); }
       }
-      cand.sort((a,b)=>b.score-a.score);
-      best=cand[Math.floor(Math.random()*Math.min(3,cand.length))];
+      if(!cands.length) cands=[{r:4,c:4}];
+      best=cands[Math.floor(Math.random()*cands.length)];
     }
     if(best){
       b[best.r][best.c]=2;
