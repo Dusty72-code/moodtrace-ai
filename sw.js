@@ -1,4 +1,4 @@
-const CACHE = 'moodtrace-static-v30-limb-blend';
+const CACHE = 'moodtrace-static-v31-seamless';
 const ASSETS = ['./','./index.html','./manifest.json','./css/style.css','./css/animations.css','./css/kitten.css',
   './lib/three.min.js',
   './js/i18n.js','./js/store.js','./js/catalog.js','./js/cat_model.js','./js/cat_anim.js','./js/cat.js','./js/music.js','./js/games.js','./js/voice.js','./js/app.js',
