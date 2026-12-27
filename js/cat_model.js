@@ -205,10 +205,10 @@ const CatModel = (function () {
       // 平滑的水滴形（贴纸坐猫的剪影）：底部臀腿最宽，往上连续、均匀地收细到脖子，中心线只轻微前倾；
       // 不再单独把胸口鼓出去，避免侧影出现“融化/胸部突然鼓一块”的台阶
       const TB = [
-        [-1.00, 0.186, 0.196, 0.000],
-        [-0.80, 0.204, 0.214, 0.000],
-        [-0.55, 0.206, 0.228, 0.000],
-        [-0.30, 0.198, 0.230, 0.000],
+        [-1.00, 0.150, 0.170, 0.000],
+        [-0.80, 0.180, 0.205, 0.000],
+        [-0.55, 0.195, 0.228, 0.000],
+        [-0.30, 0.196, 0.230, 0.000],
         [-0.05, 0.186, 0.218, 0.004],
         [0.20, 0.168, 0.196, 0.010],
         [0.45, 0.146, 0.170, 0.016],
@@ -255,29 +255,8 @@ const CatModel = (function () {
     }
     const torsoWrap = new T.Group();
     torsoWrap.add(new T.Mesh(torsoGeo, toonV()));
-    torsoWrap.add(outlineFor(torsoOutlineGeo(torsoGeo, -0.135), 1.055));
+    torsoWrap.add(outlineFor(torsoOutlineGeo(torsoGeo, -0.150), 1.055));
     torsoWrap.position.set(0, 0.078, 0.052); body.add(torsoWrap);
-    // 肩/胯的过渡肉垫（不描边，颜色随躯干毛色连续）：把四肢根部包进躯干里，身体到腿是一条连续曲线
-    function limbBlob(cx, cy, cz, rx, ry, rz) {
-      const g = new T.SphereGeometry(1, 30, 22);
-      const pos = g.attributes.position, n = pos.count, cols = new Float32Array(n * 3);
-      const d = new T.Vector3(), c = new T.Color();
-      for (let i = 0; i < n; i++) {
-        const x = pos.getX(i) * rx + cx, y = pos.getY(i) * ry + cy, z = pos.getZ(i) * rz + cz;
-        d.set((x - 0) / 0.19, (y - 0.078) / 0.217, (z - 0.052) / 0.22).normalize();
-        paintBody(d, c, P);
-        cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b;
-        pos.setXYZ(i, x, y, z);
-      }
-      g.setAttribute('color', new T.BufferAttribute(cols, 3));
-      g.computeVertexNormals();
-      const m = new T.Mesh(g, toonV()); body.add(m); return m;
-    }
-    // 前肩（胸口两侧，接前腿根）与后胯（臀侧，坐下时是大腿）
-    limbBlob(0.090, -0.058, 0.100, 0.082, 0.092, 0.088);
-    limbBlob(-0.090, -0.058, 0.100, 0.082, 0.092, 0.088);
-    limbBlob(0.112, -0.052, -0.072, 0.100, 0.104, 0.098);
-    limbBlob(-0.112, -0.052, -0.072, 0.100, 0.104, 0.098);
     // chest fluff tuft（贴在鼓出来的胸口上）
     const tuftMat = toon(P.hex.cream || '#FFF7EC');
     const tuft = part(sphereMesh(0.058, 0.050, 0.034, tuftMat, 18, 14), tuftMat, 1.08);
@@ -479,6 +458,10 @@ const CatModel = (function () {
         const toe = sphereMesh(0.004, 0.020, 0.026, new T.MeshBasicMaterial({ color: lin('#7A6258'), transparent: true, opacity: 0.32 }), 8, 8);
         toe.position.set(sx * 0.019, -0.183, 0.064); g.add(toe);
       }
+      // 圆滚滚的脚掌：向前凸出的小肉垫形状，让腿不再是直筒圆柱
+      const pawMat = toon(P.hex.cream || '#FFF7EC');
+      const paw = part(sphereMesh(0.064, 0.048, 0.082, pawMat, 18, 14), null, 1.10);
+      paw.position.set(0, -0.178, 0.036); g.add(paw);
       const inner = new T.Group(); inner.add(...g.children); g.add(inner); inner.scale.set(1, 1, 1.08);
       return g;
     }
@@ -493,7 +476,7 @@ const CatModel = (function () {
     // ---------------- tail ----------------
     const tailSegs = [];
     const TAIL_N = 6, TAIL_LEN = 0.104, TAIL_R = [0.060, 0.058, 0.055, 0.051, 0.047, 0.042];
-    let tailParent = new T.Group(); tailParent.position.set(0.040, 0.120, -0.118); body.add(tailParent);
+    let tailParent = new T.Group(); tailParent.position.set(0.0, 0.105, -0.140); body.add(tailParent);
     for (let i = 0; i < TAIL_N; i++) {
       const j = new T.Group(); j.position.set(0, 0, i === 0 ? 0 : -TAIL_LEN);
       const m = part(sphereMesh(TAIL_R[i], TAIL_R[i], TAIL_LEN * 0.66, toon(P.hex.tail[i]), 18, 14), null, 1.09);

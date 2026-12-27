@@ -629,7 +629,7 @@ const CatAnim = (function () {
   }
 
   // base sideways curve so the tail peeks out beside the body like the sticker art
-  const TAIL_SIDE = [1.02, 0.46, 0.26, 0.12, 0.04, 0.0];
+  const TAIL_SIDE = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 
   // push pose into the model rig + face + fx + props + shadow
   function apply(model, p, t, dt) {
