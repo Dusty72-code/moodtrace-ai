@@ -245,6 +245,27 @@ const CatModel = (function () {
     const torsoGeo = torsoProfileGeo();
     const torso = part(torsoGeo, toonV(), 1.055);
     torso.position.set(0, 0.078, 0.052); body.add(torso);
+    // 肩/胯的过渡肉垫：把四肢根部包进躯干里，身体到腿是一条连续曲线，不再是“椭圆下面插了四根柱子”
+    function limbBlob(cx, cy, cz, rx, ry, rz) {
+      const g = new T.SphereGeometry(1, 30, 22);
+      const pos = g.attributes.position, n = pos.count, cols = new Float32Array(n * 3);
+      const d = new T.Vector3(), c = new T.Color();
+      for (let i = 0; i < n; i++) {
+        const x = pos.getX(i) * rx + cx, y = pos.getY(i) * ry + cy, z = pos.getZ(i) * rz + cz;
+        d.set((x - 0) / 0.19, (y - 0.078) / 0.217, (z - 0.052) / 0.22).normalize();
+        paintBody(d, c, P);
+        cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b;
+        pos.setXYZ(i, x, y, z);
+      }
+      g.setAttribute('color', new T.BufferAttribute(cols, 3));
+      g.computeVertexNormals();
+      const m = part(g, toonV(), 1.0); body.add(m); return m;
+    }
+    // 前肩（胸口两侧，接前腿根）与后胯（臀侧，坐下时是大腿）
+    limbBlob(0.098, -0.040, 0.098, 0.086, 0.092, 0.094);
+    limbBlob(-0.098, -0.040, 0.098, 0.086, 0.092, 0.094);
+    limbBlob(0.118, -0.032, -0.068, 0.100, 0.108, 0.104);
+    limbBlob(-0.118, -0.032, -0.068, 0.100, 0.108, 0.104);
     // chest fluff tuft（贴在鼓出来的胸口上）
     const tuftMat = toon(P.hex.cream || '#FFF7EC');
     const tuft = part(sphereMesh(0.058, 0.050, 0.034, tuftMat, 18, 14), tuftMat, 1.08);
@@ -420,7 +441,7 @@ const CatModel = (function () {
       // 前腿后腿共用同一套轮廓（同样粗细、同样的脚掌），不再一大一小
       const prof = [
         [0.002, -0.198], [0.018, -0.1975], [0.050, -0.1935], [0.067, -0.182], [0.069, -0.162], [0.061, -0.138],
-        [0.058, -0.104], [0.058, -0.054], [0.057, -0.006], [0.050, 0.034], [0.034, 0.050], [0.004, 0.056]
+        [0.058, -0.104], [0.060, -0.054], [0.066, -0.006], [0.074, 0.030], [0.078, 0.050], [0.055, 0.066], [0.004, 0.070]
       ];
       const g = latheW(prof, 28); g.computeVertexNormals();
       const pos = g.attributes.position, cols = new Float32Array(pos.count * 3);
