@@ -194,16 +194,26 @@ const CatModel = (function () {
     const body = new T.Group(); body.position.copy(BODY_PIVOT); squash.add(body);
 
     const torsoGeo = ellipsoidGeo(0.194, 0.212, 0.262, 84, 64, (d, c) => paintBody(d, c, P),
-      (x, y) => { const k = 1 + 0.085 * (-y); return [k, 1, k]; }); // pear-shaped: chubbier at the bottom
+      (x, y, z) => {
+        // 小猫侧影：上面肩颈收窄、中间小肚腩鼓一点、底缘微收；胸口朝前挺、后腰臀部往后圆——不再是直上直下的椭圆柱子
+        const top = 1 - 0.32 * smooth(0.05, 0.95, y);
+        const bot = 1 - 0.12 * smooth(-0.80, -1.0, y);
+        const belly = 1 + 0.10 * smooth(0.15, -0.55, y);
+        const base = top * bot * belly;
+        const kz = z >= 0
+          ? base * (1 + 0.12 * smooth(-0.55, 0.45, y) * smooth(0.0, 0.7, z))
+          : base * (1 + 0.12 * smooth(0.0, -0.80, y) * smooth(0.0, -0.8, z));
+        return [base, 1, kz];
+      });
     const torso = part(torsoGeo, toonV(), 1.055);
     torso.position.set(0, 0.078, 0.052); body.add(torso);
     // chest fluff tuft
     const tuftMat = toon(P.hex.cream || '#FFF7EC');
     const tuft = part(sphereMesh(0.078, 0.068, 0.046, tuftMat, 18, 14), tuftMat, 1.08);
-    tuft.position.set(0, 0.078, 0.226); tuft.rotation.x = -0.22; body.add(tuft);
+    tuft.position.set(0, 0.078, 0.292); tuft.rotation.x = -0.22; body.add(tuft);
 
     // ---------------- head ----------------
-    const HEAD_PIVOT = new T.Vector3(0, 0.345, 0.07);
+    const HEAD_PIVOT = new T.Vector3(0, 0.335, 0.115); // 头往前、往下落一点，正好坐在收窄的肩颈顶上，而不是藏在脖子后面
     const HR = { rx: 0.272, ry: 0.232, rz: 0.232 };
     const head = new T.Group(); head.position.copy(HEAD_PIVOT); body.add(head);
     const headGeo = ellipsoidGeo(HR.rx, HR.ry, HR.rz, 104, 78, (d, c) => paintHead(d, c, P),
@@ -438,7 +448,7 @@ const CatModel = (function () {
       // dark rim just behind the ring to fake a sticker outline
       const ring2 = new T.Mesh(new T.TorusGeometry(0.168 + 0.046, 0.012, 10, 30), new T.MeshBasicMaterial({ color: lin(OUTLINE), side: T.BackSide })); ring2.rotation.x = Math.PI / 2; ring2.scale.set(1, 1, 0.86); scarf.add(ring2);
       const strip = part(sphereMesh(0.048, 0.088, 0.028, toon('#8FBAD9'), 16, 12), null, 1.10); strip.position.set(0.095, -0.085, 0.175); strip.rotation.z = 0.22; scarf.add(strip);
-      scarf.position.set(0, 0.338, 0.065); body.add(scarf); acc.scarf = scarf;
+      scarf.position.set(0, 0.330, 0.090); body.add(scarf); acc.scarf = scarf;
 
       // crown: on top of the head
       const crown = new T.Group();
