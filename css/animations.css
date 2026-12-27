@@ -19,10 +19,33 @@
 .spark.go{animation:sparkFly 1s ease-out forwards;}
 @keyframes sparkFly{0%{opacity:1;transform:translate(0,0) scale(1);}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(0);}}
 
-/* Companion (human) home — elegant, no cartoon animation */
-.companion-portrait{width:150px;height:150px;border-radius:50%;margin:26px auto;
-  background:linear-gradient(160deg,#EDE3D8,#D9C9BE);display:flex;align-items:center;justify-content:center;
-  font-size:64px;box-shadow:var(--shadow);border:5px solid #fff;}
+/* Companion (human) home — WeChat-style avatar card */
+.companion-stage{display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.companion-stage .deco .butterfly{display:none;}
+.wx-card{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;
+  background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.85);
+  border-radius:26px;padding:22px 26px 18px;box-shadow:0 12px 30px rgba(150,120,100,.14);
+  backdrop-filter:blur(4px);max-width:82%;}
+.wx-avatar{position:relative;width:128px;height:128px;border-radius:30px;overflow:visible;
+  border:4px solid #fff;box-shadow:0 8px 20px rgba(130,100,85,.2);cursor:pointer;
+  transition:transform .25s ease, box-shadow .25s ease;}
+.wx-avatar:hover{transform:translateY(-3px) rotate(-2deg);box-shadow:0 12px 24px rgba(130,100,85,.26);}
+.wx-avatar:active{transform:scale(.96);}
+.wx-avatar-art{display:block;width:100%;height:100%;border-radius:26px;}
+.wx-online{position:absolute;right:-6px;bottom:-6px;width:20px;height:20px;border-radius:50%;
+  background:#6BC48D;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.12);}
+.wx-name{margin-top:14px;font-size:19px;font-weight:700;color:#4A3B34;display:flex;align-items:center;gap:8px;}
+.wx-tag{font-size:11px;font-weight:500;color:#8A7368;background:var(--oat);
+  border-radius:999px;padding:3px 9px;}
+.wx-signature{margin-top:6px;font-size:13px;color:#8A7368;font-style:italic;}
+.wx-hint{margin-top:10px;font-size:11px;color:#B0A094;}
+.setup-avatar{width:120px;height:120px;margin:8px auto 18px;border-radius:28px;}
+
+/* small avatar in chat bubbles */
+.mini-avatar{display:inline-flex;width:34px;height:34px;border-radius:11px;overflow:hidden;
+  border:1.5px solid #fff;box-shadow:0 1px 4px rgba(120,90,80,.18);vertical-align:middle;}
+.mini-avatar svg{width:100%;height:100%;display:block;}
+h3 .mini-avatar{width:26px;height:26px;border-radius:8px;margin-right:4px;}
 .companion-quote{font-size:16px;line-height:1.9;color:#6B5B52;text-align:center;padding:0 12px;font-style:italic;}
 
 .ambient-leaf{position:absolute;animation:floaty 6s ease-in-out infinite;}
