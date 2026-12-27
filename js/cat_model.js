@@ -193,27 +193,64 @@ const CatModel = (function () {
     const BODY_PIVOT = new T.Vector3(0, 0.315, -0.04);
     const body = new T.Group(); body.position.copy(BODY_PIVOT); squash.add(body);
 
-    const torsoGeo = ellipsoidGeo(0.194, 0.212, 0.262, 84, 64, (d, c) => paintBody(d, c, P),
-      (x, y, z) => {
-        // 小猫侧影：上面肩颈收窄、中间小肚腩鼓一点、底缘微收；胸口朝前挺、后腰臀部往后圆——不再是直上直下的椭圆柱子
-        const top = 1 - 0.32 * smooth(0.05, 0.95, y);
-        const bot = 1 - 0.12 * smooth(-0.80, -1.0, y);
-        const belly = 1 + 0.10 * smooth(0.15, -0.55, y);
-        const base = top * bot * belly;
-        const kz = z >= 0
-          ? base * (1 + 0.12 * smooth(-0.55, 0.45, y) * smooth(0.0, 0.7, z))
-          : base * (1 + 0.12 * smooth(0.0, -0.80, y) * smooth(0.0, -0.8, z));
-        return [base, 1, kz];
-      });
+    // 坐姿小猫的侧影（参照卡通/贴纸坐猫）：底部臀腿最宽、往上腰身收一点、到肩颈明显收细成脖子、头坐在脖子顶上；
+    // 胸口在前、臀部在后，侧影是水滴/梨形而不是上下一样粗的椭圆
+    function torsoProfileGeo() {
+      const g = new T.SphereGeometry(1, 84, 64);
+      g.rotateY(-Math.PI / 2); // UV 接缝挪到背面，正面 +Z 连续
+      const pos = g.attributes.position, n = pos.count;
+      const cols = new Float32Array(n * 3);
+      const d = new T.Vector3(), c = new T.Color();
+      // [t（-1 底 → +1 颈顶）, 横半轴 rx, 前后半轴 rz, 前后偏移 cz]，单位：躯干局部坐标
+      const TB = [
+        [-1.00, 0.118, 0.138, 0.000],
+        [-0.85, 0.165, 0.190, -0.005],
+        [-0.60, 0.192, 0.228, -0.012],
+        [-0.35, 0.197, 0.236, -0.010],
+        [-0.10, 0.186, 0.224, 0.000],
+        [0.15, 0.165, 0.196, 0.012],
+        [0.40, 0.136, 0.160, 0.022],
+        [0.65, 0.112, 0.128, 0.030],
+        [0.85, 0.092, 0.104, 0.034],
+        [1.00, 0.068, 0.078, 0.036]
+      ];
+      function prof(t) {
+        t = Math.max(-1, Math.min(1, t));
+        for (let i = 0; i < TB.length - 1; i++) {
+          const a = TB[i], b = TB[i + 1];
+          if (t <= b[0]) {
+            const u = (t - a[0]) / (b[0] - a[0]), w = u * u * (3 - 2 * u);
+            return [a[1] + (b[1] - a[1]) * w, a[2] + (b[2] - a[2]) * w, a[3] + (b[3] - a[3]) * w];
+          }
+        }
+        const z = TB[TB.length - 1]; return [z[1], z[2], z[3]];
+      }
+      const HY = 0.217;
+      for (let i = 0; i < n; i++) {
+        d.set(pos.getX(i), pos.getY(i), pos.getZ(i));
+        paintBody(d, c, P);
+        cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b;
+        const t = d.y, rho = Math.sqrt(d.x * d.x + d.z * d.z);
+        const pf = prof(t), rx = pf[0], rz = pf[1], cz = pf[2];
+        let nx = 0, nz = 0;
+        if (rho > 1e-6) { nx = (d.x / rho) * rx; nz = (d.z / rho) * rz; }
+        pos.setXYZ(i, nx, t * HY, nz + cz);
+      }
+      g.setAttribute('color', new T.BufferAttribute(cols, 3));
+      g.computeVertexNormals();
+      return g;
+    }
+    const torsoGeo = torsoProfileGeo();
     const torso = part(torsoGeo, toonV(), 1.055);
     torso.position.set(0, 0.078, 0.052); body.add(torso);
-    // chest fluff tuft
+    // chest fluff tuft（贴在鼓出来的胸口上）
     const tuftMat = toon(P.hex.cream || '#FFF7EC');
-    const tuft = part(sphereMesh(0.078, 0.068, 0.046, tuftMat, 18, 14), tuftMat, 1.08);
-    tuft.position.set(0, 0.078, 0.292); tuft.rotation.x = -0.22; body.add(tuft);
+    const tuft = part(sphereMesh(0.058, 0.050, 0.034, tuftMat, 18, 14), tuftMat, 1.08);
+    tuft.position.set(0, 0.088, 0.236); tuft.rotation.x = -0.22; body.add(tuft);
 
     // ---------------- head ----------------
-    const HEAD_PIVOT = new T.Vector3(0, 0.335, 0.115); // 头往前、往下落一点，正好坐在收窄的肩颈顶上，而不是藏在脖子后面
+    // 头心落在脖子顶正上方（颈顶在躯干局部 y=+0.217 → 身体坐标 y≈0.295, z≈0.088），下巴压进脖子 0.07，头不再是悬空/后仰的球
+    const HEAD_PIVOT = new T.Vector3(0, 0.313, 0.087);
     const HR = { rx: 0.272, ry: 0.232, rz: 0.232 };
     const head = new T.Group(); head.position.copy(HEAD_PIVOT); body.add(head);
     const headGeo = ellipsoidGeo(HR.rx, HR.ry, HR.rz, 104, 78, (d, c) => paintHead(d, c, P),
@@ -421,7 +458,7 @@ const CatModel = (function () {
     // ---------------- tail ----------------
     const tailSegs = [];
     const TAIL_N = 6, TAIL_LEN = 0.104, TAIL_R = [0.060, 0.058, 0.055, 0.051, 0.047, 0.042];
-    let tailParent = new T.Group(); tailParent.position.set(0.045, 0.142, -0.192); body.add(tailParent);
+    let tailParent = new T.Group(); tailParent.position.set(0.040, 0.120, -0.092); body.add(tailParent);
     for (let i = 0; i < TAIL_N; i++) {
       const j = new T.Group(); j.position.set(0, 0, i === 0 ? 0 : -TAIL_LEN);
       const m = part(sphereMesh(TAIL_R[i], TAIL_R[i], TAIL_LEN * 0.66, toon(P.hex.tail[i]), 18, 14), null, 1.09);
@@ -448,7 +485,7 @@ const CatModel = (function () {
       // dark rim just behind the ring to fake a sticker outline
       const ring2 = new T.Mesh(new T.TorusGeometry(0.168 + 0.046, 0.012, 10, 30), new T.MeshBasicMaterial({ color: lin(OUTLINE), side: T.BackSide })); ring2.rotation.x = Math.PI / 2; ring2.scale.set(1, 1, 0.86); scarf.add(ring2);
       const strip = part(sphereMesh(0.048, 0.088, 0.028, toon('#8FBAD9'), 16, 12), null, 1.10); strip.position.set(0.095, -0.085, 0.175); strip.rotation.z = 0.22; scarf.add(strip);
-      scarf.position.set(0, 0.330, 0.090); body.add(scarf); acc.scarf = scarf;
+      scarf.position.set(0, 0.302, 0.088); body.add(scarf); acc.scarf = scarf;
 
       // crown: on top of the head
       const crown = new T.Group();

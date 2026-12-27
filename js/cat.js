@@ -66,7 +66,7 @@ const Cat = {
     const el=this.renderer.domElement;
     let down=false, sx=0, moved=0;
     el.addEventListener('pointerdown',e=>{down=true;sx=e.clientX;moved=0;el.style.cursor='grabbing';});
-    el.addEventListener('pointermove',e=>{ if(!down) return; const dx=e.clientX-sx; moved+=Math.abs(dx); this.dragYaw+=dx*0.013; sx=e.clientX; });
+    el.addEventListener('pointermove',e=>{ if(!down) return; const dx=e.clientX-sx; moved+=Math.abs(dx); this.dragYaw=Math.max(-0.5,Math.min(0.5,this.dragYaw+dx*0.009)); sx=e.clientX; }); // 只允许小幅转头看，别把整只猫转过去露出后背
     const up=()=>{ down=false; el.style.cursor='grab'; };
     el.addEventListener('pointerup',up); el.addEventListener('pointercancel',up);
     el.addEventListener('pointerleave',up);
@@ -174,7 +174,7 @@ const Cat = {
         CatAnim.blend(this.cur, target, dt, 13);
         CatAnim.apply(this.model, this.cur, this.t, dt);
         // 拖动旋转（松手后慢慢转回正面）
-        this.dragYaw*=Math.pow(0.5, dt); // gentle return
+        this.dragYaw*=Math.pow(0.06, dt); // 松手后很快转回正面，不会停在侧/背面
         this.model.view.rotation.y=this.yaw+this.dragYaw;
       }
       this.renderer.render(this.scene,this.camera);
