@@ -195,6 +195,7 @@ const App = {
   },
   mountCat(){
     const holder=document.getElementById('catHolder'); if(!holder) return;
+    if(typeof Cat==='undefined'){ holder.innerHTML='<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:56px">🐱</div>'; return; }
     Cat.mount(holder);
     holder.addEventListener('click',()=>{
       const pool=Cat.pooledActions();

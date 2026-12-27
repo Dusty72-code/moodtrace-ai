@@ -31,12 +31,21 @@ const Cat = {
   breed(){ return Store.getGame().breed||'calico'; },
 
   // ---------- live 3D kitten ----------
+  _fallback(holder, why){
+    // WebGL 初始化失败 / 上下文丢失时，退回到静态肖像图（或 emoji），保证手机上至少能看到小猫
+    if(!holder) return;
+    try{ console.warn('cat 3D fallback:', why); }catch(e){}
+    holder.innerHTML = this.svg() || '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:56px">🐱</div>';
+  },
   init3D(holder){
-    this.renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});
+    this.renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'});
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
     this.renderer.outputEncoding=THREE.sRGBEncoding;
     this.renderer.domElement.style.cssText='width:100%;height:100%;display:block;touch-action:none;cursor:grab;';
     holder.appendChild(this.renderer.domElement);
+    const el0 = this.renderer.domElement;
+    el0.addEventListener('webglcontextlost', e => { e.preventDefault(); this.ready=false; this._fallback(holder, 'context lost'); }, false);
+    el0.addEventListener('webglcontextrestored', () => { this.ready=true; if(this.model){ this.model.view.visible=true; } this._resize(holder); }, false);
 
     this.scene=new THREE.Scene();
     this.camera=new THREE.PerspectiveCamera(30,1,0.05,40);
@@ -45,6 +54,9 @@ const Cat = {
     const dl=new THREE.DirectionalLight(0xFFF3E2,0.72); dl.position.set(1.6,3.2,2.6); this.scene.add(dl);
     const fill=new THREE.DirectionalLight(0xFFE2D2,0.16); fill.position.set(-2,1.2,1.5); this.scene.add(fill);
 
+    // 首次挂载也要按容器实际尺寸设置画布（之前只在二次 mount 才 resize，手机竖屏方形容器里缓冲是 300x150 被拉伸）
+    this._resize(holder);
+    this._bindResize(holder);
     this._buildModel();
     this.cur=Object.assign({},CatAnim.DEFAULT,CatAnim.SIT);
     this.action='乖乖坐'; this.actionT=0;
@@ -78,15 +90,28 @@ const Cat = {
   },
   mount(holder){
     if(!holder) return;
-    if(!this.renderer){
-      this.init3D(holder);
-    } else {
-      holder.innerHTML=''; holder.appendChild(this.renderer.domElement);
-      this.rebuildIfNeeded(); this.syncOutfit();
-      this._resize(holder);
+    try{
+      if(!this.renderer){
+        this.init3D(holder);
+      } else {
+        holder.innerHTML=''; holder.appendChild(this.renderer.domElement);
+        this.rebuildIfNeeded(); this.syncOutfit();
+        this._resize(holder); this._bindResize(holder);
+      }
+    }catch(err){
+      // 手机浏览器不支持 WebGL / 创建上下文失败：退回静态肖像，别让整个小家变空白
+      this.renderer=null; this.ready=false;
+      this._fallback(holder, err && err.message);
+      return;
     }
     this.holder=holder;
     this.idle();
+  },
+  _bindResize(holder){
+    if(this._ro){ try{ this._ro.disconnect(); }catch(e){} }
+    const doResize=()=>{ if(this.renderer && holder && holder.clientWidth) this._resize(holder); };
+    if(window.ResizeObserver){ this._ro=new ResizeObserver(doResize); this._ro.observe(holder); }
+    if(!this._winResize){ this._winResize=()=>{ if(this.holder) this._resize(this.holder); }; window.addEventListener('resize', this._winResize); window.addEventListener('orientationchange', this._winResize); }
   },
   _resize(holder){
     const w=holder.clientWidth||150, h=holder.clientHeight||150;
