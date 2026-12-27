@@ -455,7 +455,7 @@ const CatModel = (function () {
     legs.FR = makeLeg(-1, true); legs.FR.position.set(-frontPos.x, frontPos.y, frontPos.z); body.add(legs.FR);
     legs.BL = makeLeg(1, false); legs.BL.position.set(backPos.x, backPos.y, backPos.z); body.add(legs.BL);
     legs.BR = makeLeg(-1, false); legs.BR.position.set(-backPos.x, backPos.y, backPos.z); body.add(legs.BR);
-    Object.values(legs).forEach(l => { l.userData.rest = l.rotation.clone(); });
+    Object.values(legs).forEach(l => { l.userData.rest = l.rotation.clone(); l.userData.restPos = l.position.clone(); });
 
     // ---------------- tail ----------------
     const tailSegs = [];
