@@ -202,17 +202,19 @@ const CatModel = (function () {
       const cols = new Float32Array(n * 3);
       const d = new T.Vector3(), c = new T.Color();
       // [t（-1 底 → +1 颈顶）, 横半轴 rx, 前后半轴 rz, 前后偏移 cz]，单位：躯干局部坐标
+      // 平滑的水滴形（贴纸坐猫的剪影）：底部臀腿最宽，往上连续、均匀地收细到脖子，中心线只轻微前倾；
+      // 不再单独把胸口鼓出去，避免侧影出现“融化/胸部突然鼓一块”的台阶
       const TB = [
-        [-1.00, 0.118, 0.138, 0.000],
-        [-0.85, 0.165, 0.190, -0.005],
-        [-0.60, 0.192, 0.228, -0.012],
-        [-0.35, 0.197, 0.236, -0.010],
-        [-0.10, 0.186, 0.224, 0.000],
-        [0.15, 0.165, 0.196, 0.012],
-        [0.40, 0.136, 0.160, 0.022],
-        [0.65, 0.112, 0.128, 0.030],
-        [0.85, 0.092, 0.104, 0.034],
-        [1.00, 0.068, 0.078, 0.036]
+        [-1.00, 0.150, 0.170, 0.000],
+        [-0.80, 0.180, 0.205, 0.000],
+        [-0.55, 0.195, 0.228, 0.000],
+        [-0.30, 0.196, 0.230, 0.000],
+        [-0.05, 0.186, 0.218, 0.004],
+        [0.20, 0.168, 0.196, 0.010],
+        [0.45, 0.146, 0.170, 0.016],
+        [0.70, 0.122, 0.142, 0.020],
+        [0.88, 0.100, 0.116, 0.022],
+        [1.00, 0.072, 0.084, 0.024]
       ];
       function prof(t) {
         t = Math.max(-1, Math.min(1, t));
@@ -246,7 +248,7 @@ const CatModel = (function () {
     // chest fluff tuft（贴在鼓出来的胸口上）
     const tuftMat = toon(P.hex.cream || '#FFF7EC');
     const tuft = part(sphereMesh(0.058, 0.050, 0.034, tuftMat, 18, 14), tuftMat, 1.08);
-    tuft.position.set(0, 0.088, 0.236); tuft.rotation.x = -0.22; body.add(tuft);
+    tuft.position.set(0, 0.088, 0.242); tuft.rotation.x = -0.22; body.add(tuft);
 
     // ---------------- head ----------------
     // 头心落在脖子顶正上方（颈顶在躯干局部 y=+0.217 → 身体坐标 y≈0.295, z≈0.088），下巴压进脖子 0.07，头不再是悬空/后仰的球
@@ -458,7 +460,7 @@ const CatModel = (function () {
     // ---------------- tail ----------------
     const tailSegs = [];
     const TAIL_N = 6, TAIL_LEN = 0.104, TAIL_R = [0.060, 0.058, 0.055, 0.051, 0.047, 0.042];
-    let tailParent = new T.Group(); tailParent.position.set(0.040, 0.120, -0.092); body.add(tailParent);
+    let tailParent = new T.Group(); tailParent.position.set(0.040, 0.120, -0.118); body.add(tailParent);
     for (let i = 0; i < TAIL_N; i++) {
       const j = new T.Group(); j.position.set(0, 0, i === 0 ? 0 : -TAIL_LEN);
       const m = part(sphereMesh(TAIL_R[i], TAIL_R[i], TAIL_LEN * 0.66, toon(P.hex.tail[i]), 18, 14), null, 1.09);
@@ -481,11 +483,11 @@ const CatModel = (function () {
 
       // scarf: around the neck
       const scarf = new T.Group();
-      const ring = new T.Mesh(new T.TorusGeometry(0.168, 0.046, 14, 30), toon('#8FBAD9')); ring.rotation.x = Math.PI / 2; ring.scale.set(1, 1, 0.86); scarf.add(ring);
+      const ring = new T.Mesh(new T.TorusGeometry(0.108, 0.040, 14, 30), toon('#8FBAD9')); ring.rotation.x = Math.PI / 2; ring.scale.set(1, 1, 0.88); scarf.add(ring);
       // dark rim just behind the ring to fake a sticker outline
-      const ring2 = new T.Mesh(new T.TorusGeometry(0.168 + 0.046, 0.012, 10, 30), new T.MeshBasicMaterial({ color: lin(OUTLINE), side: T.BackSide })); ring2.rotation.x = Math.PI / 2; ring2.scale.set(1, 1, 0.86); scarf.add(ring2);
-      const strip = part(sphereMesh(0.048, 0.088, 0.028, toon('#8FBAD9'), 16, 12), null, 1.10); strip.position.set(0.095, -0.085, 0.175); strip.rotation.z = 0.22; scarf.add(strip);
-      scarf.position.set(0, 0.302, 0.088); body.add(scarf); acc.scarf = scarf;
+      const ring2 = new T.Mesh(new T.TorusGeometry(0.108 + 0.040, 0.010, 10, 30), new T.MeshBasicMaterial({ color: lin(OUTLINE), side: T.BackSide })); ring2.rotation.x = Math.PI / 2; ring2.scale.set(1, 1, 0.88); scarf.add(ring2);
+      const strip = part(sphereMesh(0.044, 0.078, 0.024, toon('#8FBAD9'), 16, 12), null, 1.10); strip.position.set(0.070, -0.070, 0.104); strip.rotation.z = 0.22; scarf.add(strip);
+      scarf.position.set(0, 0.298, 0.080); body.add(scarf); acc.scarf = scarf;
 
       // crown: on top of the head
       const crown = new T.Group();
