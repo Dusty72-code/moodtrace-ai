@@ -26,6 +26,12 @@ const CatAnim = (function () {
     expr: 'normal', mouth: 'omega', fx: '', prop: '', propP: 0, propBite: 0
   };
 
+  // 站姿：身体略抬高、四条腿稍微拉长外撑（后腿向外八字），四只脚落地，肚皮下露出更多腿长，正面也能看到后腿
+  const STAND = Object.assign({}, DEFAULT, {
+    bo: 0.035, fls: 0.17, frs: 0.17, bls: 0.24, brs: 0.24,
+    flz: 0.05, frz: -0.05, blz: 0.28, brz: -0.28
+  });
+
   // 乖乖坐姿：身体后仰坐稳，前腿在胸前竖直撑地、后腿折叠在身侧只露出圆脚印，尾巴绕在身侧
   const SIT = {
     bx: 0.10, bo: -0.0625, bfo: 0.09, hx: -0.14,
@@ -83,8 +89,8 @@ const CatAnim = (function () {
   // ============================ 日常基础 ============================
   def('乖乖坐', {
     // 默认待机：四脚站着（保持原动作 key 不变，避免打乱状态机）
-    dur: 4.2, loop: true, base: DEFAULT, tracks: {
-      bo: [[0, 0], [2.1, 0.005], [4.2, 0]],
+    dur: 4.2, loop: true, base: STAND, tracks: {
+      bo: [[0, 0.035], [2.1, 0.040], [4.2, 0.035]],
       sq: [[0, 1.0], [2.1, 0.992], [4.2, 1.0]],
       hx: [[0, 0], [2.1, 0.02], [4.2, 0]],
       hz: [[0, 0], [1.3, 0.05], [2.7, -0.04], [4.2, 0]],
@@ -94,7 +100,7 @@ const CatAnim = (function () {
   });
 
   def('慢慢眨眼', {
-    dur: 2.6, base: DEFAULT, tracks: {
+    dur: 2.6, base: STAND, tracks: {
       expr: [[0, 'normal'], [0.42, 'closed'], [1.45, 'closed'], [1.9, 'normal']],
       hz: [[0, 0], [0.9, 0.11], [2.1, 0.11], [2.6, 0]],
       hx: [[0, 0], [0.9, -0.06], [2.2, -0.04], [2.6, 0]],
@@ -105,7 +111,7 @@ const CatAnim = (function () {
   });
 
   def('歪头看看', {
-    dur: 2.0, base: DEFAULT, tracks: {
+    dur: 2.0, base: STAND, tracks: {
       hz: [[0, 0], [0.32, -0.44], [0.95, -0.44], [1.12, -0.30], [1.26, -0.44], [1.75, -0.36], [2.0, 0]],
       hy: [[0, 0], [0.32, 0.10], [2.0, 0]],
       hx: [[0, 0], [0.32, -0.06], [1.75, -0.06], [2.0, 0]],
@@ -645,6 +651,8 @@ const CatAnim = (function () {
     L.FR.position.copy(L.FR.userData.restPos); L.FR.position.z += (p.frp || 0);
     L.FL.scale.set(1, 1 + (p.fls || 0), 1);
     L.FR.scale.set(1, 1 + (p.frs || 0), 1);
+    L.BL.scale.set(1, 1 + (p.bls || 0), 1);
+    L.BR.scale.set(1, 1 + (p.brs || 0), 1);
     L.FL.rotation.set(L.FL.userData.rest.x + p.flx, 0, L.FL.userData.rest.z + p.flz);
     L.FR.rotation.set(L.FR.userData.rest.x + p.frx, 0, L.FR.userData.rest.z + p.frz);
     L.BL.rotation.set(L.BL.userData.rest.x + p.blx, 0, L.BL.userData.rest.z + p.blz);
