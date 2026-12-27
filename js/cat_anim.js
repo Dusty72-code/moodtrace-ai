@@ -22,7 +22,7 @@ const CatAnim = (function () {
     bx: 0, by: 0, bz: 0, bo: 0, bfo: 0,
     hx: 0, hy: 0, hz: 0, elx: 0, elz: 0, erx: 0, erz: 0,
     flx: 0, flz: 0, frx: 0, frz: 0, blx: 0, blz: 0, brx: 0, brz: 0,
-    tc: 0.42, tip: 0.32, tw: 0.22, twhz: 0.55, blush: 0.5,
+    tc: 0.06, tip: 0.14, tw: 0.16, twhz: 0.55, blush: 0.5,
     expr: 'normal', mouth: 'omega', fx: '', prop: '', propP: 0, propBite: 0
   };
 

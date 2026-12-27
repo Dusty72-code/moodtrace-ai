@@ -476,7 +476,9 @@ const CatModel = (function () {
     // ---------------- tail ----------------
     const tailSegs = [];
     const TAIL_N = 6, TAIL_LEN = 0.104, TAIL_R = [0.060, 0.058, 0.055, 0.051, 0.047, 0.042];
-    let tailParent = new T.Group(); tailParent.position.set(0.0, 0.105, -0.140); body.add(tailParent);
+    let tailParent = new T.Group(); tailParent.position.set(0.105, -0.250, -0.055);
+    // 默认尾巴从左侧屁股垂下来，贴着地面往左后方摆（躺在地上），由行动画的 tw 在水平面左右轻摆
+    tailParent.rotation.y = -Math.PI / 2 + 0.72; body.add(tailParent);
     for (let i = 0; i < TAIL_N; i++) {
       const j = new T.Group(); j.position.set(0, 0, i === 0 ? 0 : -TAIL_LEN);
       const m = part(sphereMesh(TAIL_R[i], TAIL_R[i], TAIL_LEN * 0.66, toon(P.hex.tail[i]), 18, 14), null, 1.09);
