@@ -15,7 +15,14 @@ const Cat = {
     '晕乎乎','吃小鱼干','抓蝴蝶','歪头看看','委屈巴巴','得意扬扬','呼噜呼噜',
     '摇尾巴','抖抖毛','伸舌头','蹭蹭你'
   ],
-  shopActions: { spin:'转圈圈', backflip:'后空翻', dance:'扭扭舞', sing:'喵喵唱', beg:'讨小鱼干' },
+  // 商店动作：key = Catalog 动作商品 id，value = 对应动画名（动作面板/待机随机池都会用到）
+  shopActions: {
+    act_spin:'转圈圈', act_backflip:'后空翻', act_dance:'扭扭舞', act_sing:'喵喵唱', act_beg:'讨小鱼干',
+    act_hug:'蹭蹭你', act_yawn:'打哈欠', act_stretch:'伸懒腰', act_sleep:'蜷着睡', act_nap:'眯眼打盹',
+    act_purr:'呼噜呼噜', act_tail:'追尾巴', act_jump:'开心蹦', act_dizzy:'晕乎乎', act_wash:'洗洗脸',
+    act_lick:'舔爪子', act_proud:'得意扬扬', act_sad:'委屈巴巴', act_cover:'害羞捂脸', act_paw:'玩毛线球',
+    act_butterfly:'抓蝴蝶'
+  },
   ACTION_EMOJI:{
     '抓蝴蝶':'🦋','玩毛线球':'🧶','吃小鱼干':'🐟','讨小鱼干':'🐟','追尾巴':'💨',
     '打滚':'🌀','害羞捂脸':'😳','晕乎乎':'💫','打哈欠':'😴','蜷着睡':'💤',
@@ -25,7 +32,7 @@ const Cat = {
   DUR:{ '伸懒腰':2.8,'打哈欠':3.4,'舔爪子':2.6,'洗洗脸':2.8,'玩毛线球':3.0,'追尾巴':3.0,'打滚':2.8,'轻盈一跳':1.2,
     '蜷着睡':6.0,'眯眼打盹':3.4,'伸出手':2.0,'慢慢眨眼':2.6,'乖乖坐':4.2,'开心蹦':1.8,'害羞捂脸':2.6,'晕乎乎':3.0,
     '吃小鱼干':3.4,'抓蝴蝶':3.2,'歪头看看':2.4,'委屈巴巴':2.6,'得意扬扬':2.4,'呼噜呼噜':5.0,'摇尾巴':2.4,'抖抖毛':1.3,
-    '伸舌头':2.0,'蹭蹭你':3.0,'转圈圈':1.8,'后空翻':1.5,'扭扭舞':3.0,'喵喵唱':3.0,'讨小鱼干':3.0 },
+    '伸舌头':2.0,'蹭蹭你':3.0,'转圈圈':1.8,'后空翻':1.5,'扭扭舞':3.0,'喵喵唱':3.0,'讨小鱼干':3.0,'踱步':1.4 },
 
   coat(){ return Catalog.cats[(Store.getGame().breed)||'calico']||Catalog.cats.calico; },
   breed(){ return Store.getGame().breed||'calico'; },
@@ -119,10 +126,12 @@ const Cat = {
     this.camera.aspect=w/h; this.camera.updateProjectionMatrix();
   },
   face(){}, pose(){},
-  moveTo(pct){
+  moveTo(pct, sec){
     const holder=document.getElementById('catHolder');
-    if(holder){ holder.style.left=pct+'%'; holder.style.transition='left 1.3s cubic-bezier(.4,.1,.3,1)'; }
+    if(holder){ holder.style.left=pct+'%'; holder.style.transition='left '+(sec||1.3)+'s cubic-bezier(.4,.1,.3,1)'; }
   },
+  curPos(){ const h=document.getElementById('catHolder'); return h ? (parseFloat(h.style.left)||50) : 50; },
+  walkTo(pct, ms){ this.moveTo(pct, (ms||2400)/1000); },
   pooledActions(){
     const extra=Object.keys(this.shopActions).filter(k=>(Store.getGame().ownedActions||[]).includes(k));
     return [...this.actions, ...extra.map(k=>this.shopActions[k])];
@@ -132,13 +141,23 @@ const Cat = {
     const loop=()=>{
       if(!this.ready || !document.body.contains(this.renderer.domElement)) return;
       // 只有在“空闲”（乖乖坐）时才自动找点事做，别打断正在播的动作
-      if(this.action==='乖乖坐' || this.actionT>this.actionDur+0.5){
-        const pool=this.pooledActions().filter(a=>a!=='乖乖坐');
-        this.play(pool[Math.floor(Math.random()*pool.length)]);
+      if(this.action==='乖乖坐' && !this._userAction){
+        if(Math.random()<0.45){
+          // 在房间里走一走：挑一个和当前位置有明显距离的点，边走边换位置
+          const cur=this.curPos();
+          let pct=cur; for(let i=0;i<6;i++){ const c=16+Math.random()*66; if(Math.abs(c-cur)>18){ pct=c; break; } }
+          const ms=2200+Math.random()*1000;
+          this.walkTo(pct, ms);
+          this.play('踱步');
+          setTimeout(()=>{ if(this.action==='踱步'){ this.action='乖乖坐'; this.actionT=0; this.actionDur=CatAnim.A['乖乖坐'].dur; this.actionLoop=true; this._userAction=false; this._wrapCur(); } }, ms);
+        } else {
+          const pool=this.pooledActions().filter(a=>a!=='乖乖坐' && a!=='踱步');
+          this.play(pool[Math.floor(Math.random()*pool.length)]);
+        }
       }
-      this.moveTimer=setTimeout(loop, 7000+Math.random()*6000);
+      this.moveTimer=setTimeout(loop, 6500+Math.random()*5500);
     };
-    this.moveTimer=setTimeout(loop, 5200);
+    this.moveTimer=setTimeout(loop, 3600);
   },
   stop(){ clearTimeout(this.moveTimer); },
 
@@ -146,6 +165,7 @@ const Cat = {
     if(!this.ready) return;
     this.rebuildIfNeeded();
     const anim=CatAnim.A[name]?name:'乖乖坐';
+    this._userAction = (name && name!=='乖乖坐');
     this.actionName=name||anim;
     this.action=anim; this.actionT=0;
     this.actionDur=(CatAnim.A[anim]&&CatAnim.A[anim].dur)||this.DUR[anim]||2.5;
@@ -154,6 +174,8 @@ const Cat = {
     if(b && name && name!=='乖乖坐' && CatAnim.A[name]) b.textContent=(this.ACTION_EMOJI[name]?this.ACTION_EMOJI[name]+' ':'🐾 ')+name;
     if(['玩毛线球','追尾巴','蹭蹭你','抓蝴蝶','扭扭舞','转圈圈'].includes(name)) this.moveTo(28+Math.random()*40);
     else if(['乖乖坐','蜷着睡','眯眼打盹'].includes(name)) this.moveTo(44+Math.random()*8);
+    // 用户指定的动作结束后回到待机状态（不保留用户锁定）
+    else if(name && name!=='踱步' && name!=='乖乖坐') this._userAction=false;
   },
 
   loop(){
@@ -168,7 +190,7 @@ const Cat = {
       this.t+=dt;
       if(this.model){
         // 推进当前动作；一次性动作播完自动回到「乖乖坐」
-        if(this.action){ this.actionT+=dt; if(!this.actionLoop && this.actionT>=this.actionDur){ this.action='乖乖坐'; this.actionT=0; this.actionDur=CatAnim.A['乖乖坐'].dur; this.actionLoop=true; this._wrapCur(); } }
+        if(this.action){ this.actionT+=dt; if(!this.actionLoop && this.actionT>=this.actionDur){ this.action='乖乖坐'; this.actionT=0; this.actionDur=CatAnim.A['乖乖坐'].dur; this.actionLoop=true; this._userAction=false; this._wrapCur(); } }
         else { this.action='乖乖坐'; this.actionT=0; this.actionDur=CatAnim.A['乖乖坐'].dur; this.actionLoop=true; }
         const target=CatAnim.sample(this.action, this.actionT);
         CatAnim.blend(this.cur, target, dt, 13);

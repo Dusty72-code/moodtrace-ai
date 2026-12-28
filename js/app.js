@@ -221,6 +221,7 @@ const App = {
         <button class="act-btn" onclick="App.go('place')"><span>🛋️</span><b>${t('place')}</b></button>
         <button class="act-btn" onclick="App.go('quests')"><span>✅</span><b>${t('quests')}</b>${badge<4?'<i class="act-dot"></i>':''}</button>
         <button class="act-btn" onclick="App.go('story')"><span>📖</span><b>${t('story')}</b></button>
+        <button class="act-btn" onclick="App.openActionSheet()"><span>🎬</span><b>${currentLang==='zh'?'动作':'Actions'}</b></button>
       </div>
       <div class="card home-note">
         <b>🐾 ${this.esc(p.name||'')}</b>
@@ -409,6 +410,35 @@ const App = {
     Store.patchGame({ outfit: g.outfit===id ? '' : id });
     if(typeof Cat!=='undefined' && Cat.syncOutfit) Cat.syncOutfit();
     this.renderShop();
+  },
+
+  // ---------- action panel: 打断当前动作，立刻做指定动作（含已购商店动作），做完回到待机 ----------
+  openActionSheet(){
+    if(document.getElementById('actionSheet')) return;
+    const all=typeof Cat!=='undefined'?Cat.pooledActions():[];
+    const list=[...new Set(all)].filter(a=>a!=='踱步');
+    const equip=typeof Cat!=='undefined' && Cat.CustomAction?Cat.CustomAction:null;
+    const btns=list.map(a=>`<button class="btn ghost" style="font-size:13px;padding:9px 6px" onclick="App.pickAction('${a}')">${(Cat.ACTION_EMOJI&&Cat.ACTION_EMOJI[a])||'🐾'} ${a}</button>`).join('');
+    const d=document.createElement('div');
+    d.id='actionSheet';
+    d.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(60,40,30,.42);display:flex;align-items:flex-end;justify-content:center;';
+    d.innerHTML=`<div style="background:#FFF9F2;width:100%;max-width:520px;max-height:72vh;overflow:auto;border-radius:22px 22px 0 0;padding:16px 14px 24px;box-shadow:0 -6px 24px rgba(80,50,30,.25)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <b style="font-size:16px">🎬 ${currentLang==='zh'?'让小猫做什么？':'What should the kitten do?'}</b>
+        <button class="btn ghost" style="padding:6px 12px" onclick="document.getElementById('actionSheet').remove()">✕</button>
+      </div>
+      <p class="muted" style="font-size:12px;margin:0 0 10px">${currentLang==='zh'?'点一个动作，小猫会立刻停下当前动作去做它，做完自动回到待机。':'Tap a move — the kitten interrupts what it is doing, performs it, then goes back to idle.'}</p>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${btns}</div>
+    </div>`;
+    d.addEventListener('click',e=>{ if(e.target===d) d.remove(); });
+    document.body.appendChild(d);
+  },
+  pickAction(name){
+    const el=document.getElementById('actionSheet'); if(el) el.remove();
+    if(typeof Cat==='undefined' || !Cat.ready) return;
+    Cat.play(name);
+    const b=document.getElementById('catBubble');
+    if(b) b.textContent=((Cat.ACTION_EMOJI&&Cat.ACTION_EMOJI[name])||'🐾')+' '+name;
   },
 
   // ---------- games ----------

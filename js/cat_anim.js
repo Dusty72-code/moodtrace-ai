@@ -99,6 +99,17 @@ const CatAnim = (function () {
     }
   });
 
+  // 房间里慢悠悠散步（待机时偶尔用）：四腿交替小步、身体轻微起伏
+  def('踱步', {
+    dur: 1.4, loop: true, base: STAND, tracks: {
+      flx: wave(1.4, 0, 0.52, 2, 0), frx: wave(1.4, 0, 0.52, 2, Math.PI),
+      blx: wave(1.4, 0, 0.42, 2, Math.PI), brx: wave(1.4, 0, 0.42, 2, 0),
+      bo: wave(1.4, 0.035, 0.018, 4, 0),
+      hz: wave(1.4, 0, 0.06, 2, 0), hy: wave(1.4, 0, 0.05, 2, 0.5),
+      tw: wave(1.4, 0.30, 0.28, 2, 0), tc: [[0, 0.10], [1.4, 0.10]]
+    }
+  });
+
   def('慢慢眨眼', {
     dur: 2.6, base: STAND, tracks: {
       expr: [[0, 'normal'], [0.42, 'closed'], [1.45, 'closed'], [1.9, 'normal']],

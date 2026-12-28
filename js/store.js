@@ -149,8 +149,8 @@ body
       if(firstUser) firstUser.content=[{type:'image_url',image_url:{url:image}},{type:'text',text:firstUser.content||'这张图片'}];
     }
     const url=cfg.base_url.replace(/\/$/,'')+'/chat/completions';
-    const maxTok = (mode==='chat' || mode==='guess') ? 90 : 450;
-    const payload={model:cfg.model,messages:[{role:'system',content:this.buildSystem(this.profile,lang,mode)},...msgs],temperature:0.85,max_tokens:maxTok};
+    const maxTok = mode==='guess' ? 16 : (mode==='chat' ? 90 : 450);
+    const payload={model:cfg.model,messages:[{role:'system',content:this.buildSystem(this.profile,lang,mode)},...msgs],temperature:(mode==='guess'?0.2:0.85),max_tokens:maxTok};
     const headers={'Authorization':'Bearer '+cfg.api_key,'Content-Type':'application/json'};
 
     // Try streaming first: words appear as soon as the server starts producing.

@@ -533,6 +533,74 @@ const CatModel = (function () {
       const bridge = new T.Mesh(new T.CylinderGeometry(0.009, 0.009, 0.052, 8), gm); bridge.rotation.z = Math.PI / 2; glasses.add(bridge);
       glasses.position.copy(headC).add(new T.Vector3(0, 0.012, 0.232)); glasses.rotation.x = 0.03;
       head.add(glasses); acc.glasses = glasses;
+    // ---- 更多配饰（颜色变体 + 新造型），id 与 Catalog outfit 对应 ----
+      const recolor=(src,hex,parent)=>{ const g=src.clone(true); g.traverse(o=>{ if(o.isMesh && o.material && o.material.isMeshToonMaterial) o.material=o.material.clone(), o.material.color.copy(lin(hex)); else if(o.isMesh && o.material && o.material.isMeshBasicMaterial && o.userData && o.material.side===T.BackSide && !o.material.isMeshToonMaterial && o.geometry){ /* keep outline */ } }); parent.add(g); return g; };
+      acc.bow_blue = recolor(acc.bow, '#9FC1D4', head);
+      acc.scarf_red = recolor(acc.scarf, '#F3A6A0', body);
+      acc.scarf_green = recolor(acc.scarf, '#A9CFA8', body);
+      acc.crown_silver = recolor(acc.crown, '#DDE6EE', head);
+      const addAcc=(id,grp)=>{ grp.visible=false; acc[id]=grp; };
+
+      { // 派对尖帽
+        const g=new T.Group(); const cone=new T.Mesh(new T.ConeGeometry(0.10,0.20,20), toon('#F7D98A')); cone.position.y=0.10;
+        const band=new T.Mesh(new T.TorusGeometry(0.10,0.012,8,22), toon('#F3A6A0')); band.rotation.x=Math.PI/2; band.position.y=0.012;
+        const pom=new T.Mesh(new T.SphereGeometry(0.035,14,12), toon('#F3A6A0')); pom.position.y=0.215;
+        g.add(cone); g.add(band); g.add(pom); g.position.copy(headC).add(new T.Vector3(0.01,0.235,-0.01)); g.rotation.z=-0.12; head.add(g); addAcc('hat_party',g);
+      }
+      { // 小鸭舌帽
+        const g=new T.Group(); const dome=part(sphereMesh(0.205,0.135,0.20,toon('#9FC1D4'),22,16), null, 1.07); dome.position.y=0.05;
+        const brim=part(sphereMesh(0.185,0.028,0.115,toon('#8FB4C9'),18,12), null, 1.07); brim.position.set(0,0.012,0.185);
+        g.add(dome); g.add(brim); g.position.copy(headC).add(new T.Vector3(0,0.228,0.0)); head.add(g); addAcc('hat_cap',g);
+      }
+      { // 小草帽
+        const g=new T.Group(); const dome=part(sphereMesh(0.155,0.125,0.155,toon('#FBE29B'),20,14), null, 1.07); dome.position.y=0.145;
+        const brim=part(new T.Mesh(new T.CylinderGeometry(0.30,0.30,0.028,26), toon('#F7D98A')), null, 1.07); brim.position.y=0.135;
+        const rib=new T.Mesh(new T.TorusGeometry(0.148,0.014,8,22), toon('#F3A6A0')); rib.rotation.x=Math.PI/2; rib.position.y=0.155;
+        g.add(dome); g.add(brim); g.add(rib); g.position.copy(headC).add(new T.Vector3(0,0.205,0.0)); g.rotation.z=0.06; head.add(g); addAcc('hat_straw',g);
+      }
+      { // 小花发夹（耳朵旁）
+        const g=new T.Group();
+        for(let i=0;i<5;i++){ const a=i/5*Math.PI*2; const p=new T.Mesh(new T.SphereGeometry(0.032,12,10), toon('#FBDAD3')); p.scale.set(1,0.5,1); p.position.set(Math.cos(a)*0.045,0,Math.sin(a)*0.045); g.add(p); }
+        const c=new T.Mesh(new T.SphereGeometry(0.030,12,10), toon('#F7D98A')); c.scale.set(1,0.6,1); g.add(c);
+        g.position.copy(headC).add(new T.Vector3(-0.145,0.255,0.045)); g.rotation.set(-0.5,0.3,0.6); head.add(g); addAcc('flower',g);
+      }
+      { // 领结
+        const g=new T.Group(); for(const s of [-1,1]){ const w=part(sphereMesh(0.062,0.042,0.022,toon('#CDBBE3'),14,10), null, 1.08); w.position.set(s*0.055,0,0); w.rotation.z=s*0.25; g.add(w); }
+        const k=part(new T.SphereGeometry(0.026,12,10), toon('#E7D9F5'), 1.08); g.add(k); g.position.copy(headC).add(new T.Vector3(0,-0.105,0.205)); body.add(g); addAcc('bowtie',g);
+      }
+      { // 小铃铛
+        const g=new T.Group(); const band=new T.Mesh(new T.TorusGeometry(0.095,0.014,8,24), toon('#F3A6A0')); band.rotation.x=Math.PI/2; g.add(band);
+        const b=part(new T.SphereGeometry(0.034,14,12), toon('#F7D98A'), 1.1); b.position.set(0,-0.035,0.092); g.add(b);
+        g.position.copy(headC).add(new T.Vector3(0,-0.045,0.0)); body.add(g); addAcc('bell',g);
+      }
+      { // 三角巾
+        const g=new T.Group(); const c=part(new T.ConeGeometry(0.12,0.14,3), toon('#F7D98A'), 1.07); c.rotation.set(Math.PI,0.0,0); c.scale.set(1.0,1,0.42); c.position.y=-0.02; g.add(c);
+        g.position.copy(headC).add(new T.Vector3(0,-0.06,0.15)); body.add(g); addAcc('bandana',g);
+      }
+      { // 小书包
+        const g=new T.Group(); const bag=part(sphereMesh(0.15,0.17,0.085,toon('#BFE0F0'),18,14), null, 1.08); g.add(bag);
+        const pocket=part(sphereMesh(0.09,0.075,0.03,toon('#E3F2F8'),14,10), null, 1.07); pocket.position.set(0,-0.04,-0.075); g.add(pocket);
+        g.position.set(0,0.12,-0.195); body.add(g); addAcc('backpack',g);
+      }
+      { // 小翅膀
+        const g=new T.Group(); for(const s of [-1,1]){ const w=part(sphereMesh(0.115,0.15,0.022,toon('#FFFDF8'),16,12), null, 1.08); w.position.set(s*0.13,0.03,0); w.rotation.z=s*0.5; g.add(w); }
+        g.position.set(0,0.12,-0.20); body.add(g); addAcc('wings',g);
+      }
+      { // 小披风
+        const g=new T.Group(); const cap=part(sphereMesh(0.215,0.27,0.035,toon('#CDBBE3'),20,16), null, 1.07); cap.position.y=-0.06; g.add(cap);
+        const collar=new T.Mesh(new T.TorusGeometry(0.095,0.020,8,22), toon('#F7D98A')); collar.rotation.x=Math.PI/2; collar.position.y=0.185; g.add(collar);
+        g.position.set(0,0.09,-0.20); body.add(g); addAcc('cape',g);
+      }
+      { // 小耳机
+        const g=new T.Group(); const arc=new T.Mesh(new T.TorusGeometry(0.245,0.020,10,28,Math.PI), toon('#9FC1D4')); arc.position.y=0.02; g.add(arc);
+        for(const s of [-1,1]){ const cup=part(sphereMesh(0.045,0.075,0.075,toon('#F3A6A0'),14,12), null, 1.08); cup.position.set(s*0.25,0.02,0); g.add(cup); }
+        g.position.copy(headC).add(new T.Vector3(0,0.02,0)); head.add(g); addAcc('headphones',g);
+      }
+      { // 酷墨镜
+        const g=new T.Group(); for(const s of [-1,1]){ const lens=part(sphereMesh(0.062,0.044,0.014,new T.MeshToonMaterial({color:lin('#3A3236')}),14,10), null, 1.08); lens.position.set(s*0.10,0,0); g.add(lens); }
+        const br=new T.Mesh(new T.CylinderGeometry(0.008,0.008,0.05,8), toon('#3A3236')); br.rotation.z=Math.PI/2; g.add(br);
+        g.position.copy(headC).add(new T.Vector3(0,0.035,0.243)); head.add(g); addAcc('sunglasses',g);
+      }
     }
     Object.values(acc).forEach(a => { a.visible = false; });
 

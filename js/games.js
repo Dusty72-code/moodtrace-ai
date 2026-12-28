@@ -11,7 +11,41 @@ const Games = {
     {zh:'月亮',en:'moon',emoji:'🌙'},{zh:'树',en:'tree',emoji:'🌳'},{zh:'汽车',en:'car',emoji:'🚗'},
     {zh:'书',en:'book',emoji:'📖'},{zh:'雪人',en:'snowman',emoji:'⛄'},{zh:'蝴蝶',en:'butterfly',emoji:'🦋'},
     {zh:'冰淇淋',en:'ice cream',emoji:'🍦'},{zh:'茶杯',en:'teacup',emoji:'☕'},{zh:'云朵',en:'cloud',emoji:'☁️'},
-    {zh:'草莓',en:'strawberry',emoji:'🍓'},{zh:'兔子',en:'rabbit',emoji:'🐰'},{zh:'彩虹',en:'rainbow',emoji:'🌈'}
+    {zh:'草莓',en:'strawberry',emoji:'🍓'},{zh:'兔子',en:'rabbit',emoji:'🐰'},{zh:'彩虹',en:'rainbow',emoji:'🌈'},
+    {zh:'小狗',en:'dog',emoji:'🐶'},{zh:'熊猫',en:'panda',emoji:'🐼'},{zh:'大象',en:'elephant',emoji:'🐘'},
+    {zh:'小鸟',en:'bird',emoji:'🐦'},{zh:'乌龟',en:'turtle',emoji:'🐢'},{zh:'螃蟹',en:'crab',emoji:'🦀'},
+    {zh:'章鱼',en:'octopus',emoji:'🐙'},{zh:'蜜蜂',en:'bee',emoji:'🐝'},{zh:'蜗牛',en:'snail',emoji:'🐌'},
+    {zh:'企鹅',en:'penguin',emoji:'🐧'},{zh:'刺猬',en:'hedgehog',emoji:'🦔'},{zh:'鲸鱼',en:'whale',emoji:'🐳'},
+    {zh:'狮子',en:'lion',emoji:'🦁'},{zh:'青蛙',en:'frog',emoji:'🐸'},{zh:'猴子',en:'monkey',emoji:'🐵'},
+    {zh:'蛋糕卷',en:'cake roll',emoji:'🍥'},{zh:'甜甜圈',en:'donut',emoji:'🍩'},{zh:'汉堡',en:'burger',emoji:'🍔'},
+    {zh:'披萨',en:'pizza',emoji:'🍕'},{zh:'薯条',en:'fries',emoji:'🍟'},{zh:'西瓜',en:'watermelon',emoji:'🍉'},
+    {zh:'葡萄',en:'grapes',emoji:'🍇'},{zh:'橘子',en:'orange',emoji:'🍊'},{zh:'菠萝',en:'pineapple',emoji:'🍍'},
+    {zh:'樱桃',en:'cherry',emoji:'🍒'},{zh:'柠檬',en:'lemon',emoji:'🍋'},{zh:'玉米',en:'corn',emoji:'🌽'},
+    {zh:'胡萝卜',en:'carrot',emoji:'🥕'},{zh:'蘑菇',en:'mushroom',emoji:'🍄'},{zh:'煎蛋',en:'fried egg',emoji:'🍳'},
+    {zh:'面包',en:'bread',emoji:'🍞'},{zh:'棒棒糖',en:'lollipop',emoji:'🍭'},{zh:'糖果',en:'candy',emoji:'🍬'},
+    {zh:'爆米花',en:'popcorn',emoji:'🍿'},{zh:'热气球',en:'hot air balloon',emoji:'🎈'},{zh:'飞机',en:'airplane',emoji:'✈️'},
+    {zh:'火车',en:'train',emoji:'🚂'},{zh:'轮船',en:'ship',emoji:'🚢'},{zh:'自行车',en:'bicycle',emoji:'🚲'},
+    {zh:'火箭',en:'rocket',emoji:'🚀'},{zh:'公交车',en:'bus',emoji:'🚌'},{zh:'直升机',en:'helicopter',emoji:'🚁'},
+    {zh:'帆船',en:'sailboat',emoji:'⛵'},{zh:'雨滴',en:'raindrop',emoji:'💧'},{zh:'雪花',en:'snowflake',emoji:'❄️'},
+    {zh:'闪电',en:'lightning',emoji:'⚡'},{zh:'火焰',en:'fire',emoji:'🔥'},{zh:'海浪',en:'wave',emoji:'🌊'},
+    {zh:'石头',en:'rock',emoji:'🪨'},{zh:'高山',en:'mountain',emoji:'⛰️'},{zh:'小岛',en:'island',emoji:'🏝️'},
+    {zh:'仙人掌',en:'cactus',emoji:'🌵'},{zh:'枫叶',en:'maple leaf',emoji:'🍁'},{zh:'四叶草',en:'clover',emoji:'🍀'},
+    {zh:'向日葵',en:'sunflower',emoji:'🌻'},{zh:'郁金香',en:'tulip',emoji:'🌷'},{zh:'玫瑰',en:'rose',emoji:'🌹'},
+    {zh:'蘑菇屋',en:'mushroom house',emoji:'🏠'},{zh:'城堡',en:'castle',emoji:'🏰'},{zh:'帐篷',en:'tent',emoji:'⛺'},
+    {zh:'桥',en:'bridge',emoji:'🌉'},{zh:'灯塔',en:'lighthouse',emoji:'🗼'},{zh:'风车',en:'windmill',emoji:'🎡'},
+    {zh:'铅笔',en:'pencil',emoji:'✏️'},{zh:'剪刀',en:'scissors',emoji:'✂️'},{zh:'钟表',en:'clock',emoji:'🕐'},
+    {zh:'钥匙',en:'key',emoji:'🔑'},{zh:'雨靴',en:'rain boots',emoji:'👢'},{zh:'帽子',en:'hat',emoji:'🎩'},
+    {zh:'皇冠',en:'crown',emoji:'👑'},{zh:'眼镜',en:'glasses',emoji:'👓'},{zh:'雨伞树',en:'umbrella tree',emoji:'🌴'},
+    {zh:'灯泡',en:'light bulb',emoji:'💡'},{zh:'气球狗',en:'balloon dog',emoji:'🐩'},{zh:'风筝',en:'kite',emoji:'🪁'},
+    {zh:'铃铛',en:'bell',emoji:'🔔'},{zh:'礼物盒',en:'gift box',emoji:'🎁'},{zh:'电视机',en:'tv',emoji:'📺'},
+    {zh:'相机',en:'camera',emoji:'📷'},{zh:'吉他',en:'guitar',emoji:'🎸'},{zh:'钢琴',en:'piano',emoji:'🎹'},
+    {zh:'足球',en:'soccer ball',emoji:'⚽'},{zh:'篮球',en:'basketball',emoji:'🏀'},{zh:'羽毛球',en:'badminton',emoji:'🏸'},
+    {zh:'滑板',en:'skateboard',emoji:'🛹'},{zh:'冰淇淋车',en:'ice cream truck',emoji:'🚚'},{zh:'机器人',en:'robot',emoji:'🤖'},
+    {zh:'恐龙',en:'dinosaur',emoji:'🦕'},{zh:'独角兽',en:'unicorn',emoji:'🦄'},{zh:'小精灵',en:'elf',emoji:'🧚'},
+    {zh:'雪糕',en:'popsicle',emoji:'🍦'},{zh:'咖啡杯',en:'coffee cup',emoji:'☕'},{zh:'煎饼',en:'pancake',emoji:'🥞'},
+    {zh:'寿司',en:'sushi',emoji:'🍣'},{zh:'拉面',en:'ramen',emoji:'🍜'},{zh:'饺子',en:'dumpling',emoji:'🥟'},
+    {zh:'西瓜片',en:'melon slice',emoji:'🍉'},{zh:'桃子',en:'peach',emoji:'🍑'},{zh:'梨',en:'pear',emoji:'🍐'},
+    {zh:'椰子',en:'coconut',emoji:'🥥'},{zh:'牛油果',en:'avocado',emoji:'🥑'},{zh:'番茄',en:'tomato',emoji:'🍅'}
   ],
   COLOR_LIST:['#4A3B38','#C98F85','#E8A882','#F3D28A','#9FC79B','#9FC1D4','#B9A6D4','#E8B4B0'],
   dg:null, canvas:null, ctx:null, drawing:false, hasInk:false,
@@ -162,7 +196,9 @@ const Games = {
         const prompt=zh
           ? `这是一张手绘的简笔画。请从下面的候选词里选出最像的一个（只能选一个）：${names.join('、')}`
           : `This is a hand-drawn doodle. Pick the single most likely word from: ${names.join(', ')}`;
-        const reply=await Store.chat([{role:'user',content:prompt}], 'guess', img);
+        const ask=Store.chat([{role:'user',content:prompt}], 'guess', img);
+        const timeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')), 6500));
+        const reply=await Promise.race([ask, timeout]);
         const hit=names.find(n=>reply.indexOf(n)>=0);
         if(hit){ aiWord=hit; usedAI=true; }
       }
