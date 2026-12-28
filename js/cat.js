@@ -37,7 +37,7 @@ const Cat = {
   DUR:{ '伸懒腰':2.8,'打哈欠':3.4,'舔爪子':2.6,'洗洗脸':2.8,'玩毛线球':3.0,'追尾巴':3.0,'打滚':2.8,'轻盈一跳':1.2,
     '蜷着睡':6.0,'眯眼打盹':3.4,'伸出手':2.0,'慢慢眨眼':2.6,'乖乖坐':4.2,'开心蹦':1.8,'害羞捂脸':2.6,'晕乎乎':3.0,
     '吃小鱼干':3.4,'抓蝴蝶':3.2,'歪头看看':2.4,'委屈巴巴':2.6,'得意扬扬':2.4,'呼噜呼噜':5.0,'摇尾巴':2.4,'抖抖毛':1.3,
-    '伸舌头':2.0,'蹭蹭你':3.0,'转圈圈':1.8,'后空翻':1.5,'扭扭舞':3.0,'喵喵唱':3.0,'讨小鱼干':3.0,'踱步':1.4 },
+    '伸舌头':2.0,'蹭蹭你':3.0,'转圈圈':1.8,'后空翻':1.5,'扭扭舞':3.0,'喵喵唱':3.0,'讨小鱼干':3.0,'踱步':0.9 },
 
   coat(){ return Catalog.cats[(Store.getGame().breed)||'calico']||Catalog.cats.calico; },
   breed(){ return Store.getGame().breed||'calico'; },
@@ -156,7 +156,10 @@ const Cat = {
     const dx=x-cur.x, dy=(y==null?cur.y:y)-cur.y;
     if(Math.abs(dx)+Math.abs(dy)>0.4){
       // 面朝前进方向：屏幕右=+x，远离镜头（往上）=背对镜头
-      this.targetYaw=Math.atan2(dx, -dy*2.2);
+      // 横向走时只转到四分之三侧身（最多约 ±66°），避免完全侧面对着镜头显得呆板
+      let yaw=Math.atan2(dx, -dy*2.2);
+      if(Math.abs(yaw)>1.15 && Math.abs(yaw)<2.1) yaw=Math.sign(yaw)*1.15;
+      this.targetYaw=yaw;
     }
     this._walking=true;
     clearTimeout(this._walkT);
