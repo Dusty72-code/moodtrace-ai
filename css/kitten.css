@@ -52,7 +52,7 @@
   padding:5px 14px;font-size:12px;color:var(--ink);white-space:nowrap;box-shadow:var(--shadow);}
 
 /* ---- home action grid ---- */
-.home-actions{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:14px;}
+.home-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px;}
 .act-btn{position:relative;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 4px;
   display:flex;flex-direction:column;align-items:center;gap:4px;transition:.15s;}
 .act-btn:active{transform:scale(.96);}

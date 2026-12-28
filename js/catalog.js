@@ -31,15 +31,22 @@ const Catalog = {
     // ---- furniture ----
     { id:'bed', name:'软软猫窝', en:'Cozy Cat Bed', cat:'furniture', price:25, x:64.5, y:3.5, w:92, layer:'floor',
       svg:`<g ${SW}>
-        ${SHADOW(50,90,41,6)}
-        <path d="M9 72 V58 C9 46 22 39 50 39 C78 39 91 46 91 58 V72 Z" fill="#CDB9E4"/>
-        <path d="M20 70 V60 C20 52 33 47 50 47 C67 47 80 52 80 60 V70 Z" fill="#EDE3F7" stroke="#B7A2D2" stroke-width="2.2"/>
-        <path d="M60 51 a7 7 0 1 0 5 11 a5.8 5.8 0 1 1 -5 -11 z" fill="#F7D98A" stroke="#D9B25F" stroke-width="1.8"/>
-        <circle cx="42" cy="56" r="1.7" fill="#D9B25F" stroke="none"/><circle cx="70" cy="62" r="1.3" fill="#D9B25F" stroke="none"/>
-        <ellipse cx="50" cy="72" rx="41" ry="17" fill="#DCCBEF"/>
-        <ellipse cx="50" cy="70" rx="31" ry="11.5" fill="#F8F2FC" stroke="#B7A2D2" stroke-width="2.2"/>
-        <path d="M24 74 q8 7 22 8" fill="none" stroke="#E3D5F0" stroke-width="2.4"/>
-        <circle cx="51" cy="71" r="2.3" fill="#DDA9CC" stroke="none"/><circle cx="46" cy="67.5" r="1.6" fill="#DDA9CC" stroke="none"/><circle cx="56" cy="67.5" r="1.6" fill="#DDA9CC" stroke="none"/>
+        ${SHADOW(50,92,42,6)}
+        <path d="M12 60 Q8 24 24 16 Q36 32 41 46 Z" fill="#F7C7BF"/>
+        <path d="M88 60 Q92 24 76 16 Q64 32 59 46 Z" fill="#F7C7BF"/>
+        <path d="M17 54 Q15 31 24 25 Q31 37 35 48 Z" fill="#FBDDD7"/>
+        <path d="M83 54 Q85 31 76 25 Q69 37 65 48 Z" fill="#FBDDD7"/>
+        <path d="M10 52 Q10 42 50 42 Q90 42 90 52 L88 76 Q86 92 50 92 Q14 92 12 76 Z" fill="#F5DDBB"/>
+        <ellipse cx="50" cy="50" rx="42" ry="14" fill="#EBCB9F"/>
+        <ellipse cx="50" cy="48" rx="36" ry="10.5" fill="#FFF3E4"/>
+        <ellipse cx="50" cy="51" rx="29" ry="8.5" fill="#FBDAD3" stroke="#F0B9B2" stroke-width="2"/>
+        <ellipse cx="50" cy="53" rx="5.2" ry="4" fill="#F3A6A0"/>
+        <circle cx="42" cy="49.5" r="2" fill="#F3A6A0"/><circle cx="58" cy="49.5" r="2" fill="#F3A6A0"/>
+        <circle cx="46.5" cy="46.5" r="1.7" fill="#F3A6A0"/><circle cx="53.5" cy="46.5" r="1.7" fill="#F3A6A0"/>
+        <path d="M16 62 Q26 69 38 71 M84 62 Q74 69 62 71 M22 76 Q32 81 44 82 M78 76 Q68 81 56 82 M34 88 Q50 91 66 88" stroke="#E0B98A" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+        <path d="M78 30 q8 -8 12 0 q-8 8 -12 0 z" fill="#BFE0F0"/>
+        <circle cx="79" cy="30" r="1.2" fill="#6E8FA3" stroke="none"/>
+        <circle cx="22" cy="34" r="2" fill="#F7D98A" stroke="none"/><circle cx="80" cy="46" r="1.6" fill="#F7D98A" stroke="none"/>
       </g>` },
     { id:'table', name:'小木茶几', en:'Wooden Table', cat:'furniture', price:20, x:47, y:4, w:68, layer:'floor',
       svg:`<g ${SW}>

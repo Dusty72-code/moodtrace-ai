@@ -9,6 +9,11 @@ const Cat = {
   _portraitCache:{}, _pRenderer:null, _pScene:null, _pCam:null, _buildKey:null,
   SCALE:0.56,
 
+  // 初始就送的动作（其他动作需在商城购买后才解锁加入动作面板/待机随机池）
+  initialActions: [
+    '乖乖坐','慢慢眨眼','歪头看看','摇尾巴','抖抖毛','伸出手','伸舌头',
+    '打滚','轻盈一跳','吃小鱼干','伸懒腰','打哈欠','舔爪子'
+  ],
   actions: [
     '伸懒腰','打哈欠','舔爪子','洗洗脸','玩毛线球','追尾巴','打滚','轻盈一跳',
     '蜷着睡','眯眼打盹','伸出手','慢慢眨眼','乖乖坐','开心蹦','害羞捂脸',
@@ -126,15 +131,43 @@ const Cat = {
     this.camera.aspect=w/h; this.camera.updateProjectionMatrix();
   },
   face(){}, pose(){},
-  moveTo(pct, sec){
-    const holder=document.getElementById('catHolder');
-    if(holder){ holder.style.left=pct+'%'; holder.style.transition='left '+(sec||1.3)+'s cubic-bezier(.4,.1,.3,1)'; }
+  // 房间内位置（百分比：x 左→右，y 下→上，地板占房间底部 36% 高度）
+  pos:{x:46,y:3}, targetYaw:0, _walking:false, _walkT:null,
+  _holderEl(){ return document.getElementById('catHolder'); },
+  moveTo(xPct, yPct, sec){
+    const holder=this._holderEl();
+    if(!holder) return;
+    this.pos={x:xPct, y:yPct};
+    holder.style.left=xPct+'%';
+    holder.style.bottom=yPct+'%';
+    const d=(sec||1.3);
+    holder.style.transition='left '+d+'s cubic-bezier(.4,.1,.3,1), bottom '+d+'s cubic-bezier(.4,.1,.3,1), transform '+d+'s ease-out';
+    // 越靠房间里面（y 大）看起来越小一点，有点远近感
+    const sc=Math.max(0.84, 1 - Math.max(0,yPct-3)*0.013);
+    holder.style.transform='translateX(-50%) scale('+sc.toFixed(3)+')';
   },
-  curPos(){ const h=document.getElementById('catHolder'); return h ? (parseFloat(h.style.left)||50) : 50; },
-  walkTo(pct, ms){ this.moveTo(pct, (ms||2400)/1000); },
+  curPos(){
+    const h=this._holderEl();
+    if(h && h.style.left!=='' && h.style.bottom!=='') return { x:parseFloat(h.style.left)||this.pos.x, y:parseFloat(h.style.bottom)||0 };
+    return { x:this.pos.x, y:this.pos.y };
+  },
+  walkTo(x, y, ms){
+    const cur=this.curPos();
+    const dx=x-cur.x, dy=(y==null?cur.y:y)-cur.y;
+    if(Math.abs(dx)+Math.abs(dy)>0.4){
+      // 面朝前进方向：屏幕右=+x，远离镜头（往上）=背对镜头
+      this.targetYaw=Math.atan2(dx, -dy*2.2);
+    }
+    this._walking=true;
+    clearTimeout(this._walkT);
+    const dur=ms||2200;
+    this.moveTo(x, y==null?cur.y:y, dur/1000);
+    this._walkT=setTimeout(()=>{ this._walking=false; this.targetYaw=0; }, dur);
+  },
   pooledActions(){
-    const extra=Object.keys(this.shopActions).filter(k=>(Store.getGame().ownedActions||[]).includes(k));
-    return [...this.actions, ...extra.map(k=>this.shopActions[k])];
+    const owned=Store.getGame().ownedActions||[];
+    const extra=Object.keys(this.shopActions).filter(k=>owned.includes(k)).map(k=>this.shopActions[k]);
+    return [...new Set([...this.initialActions, ...extra])];
   },
   idle(){
     clearTimeout(this.moveTimer);
@@ -142,14 +175,19 @@ const Cat = {
       if(!this.ready || !document.body.contains(this.renderer.domElement)) return;
       // 只有在“空闲”（乖乖坐）时才自动找点事做，别打断正在播的动作
       if(this.action==='乖乖坐' && !this._userAction){
-        if(Math.random()<0.45){
-          // 在房间里走一走：挑一个和当前位置有明显距离的点，边走边换位置
+        if(Math.random()<0.5){
+          // 在房间里前后左右随便逛：挑一个离当前位置够远的地板落点
           const cur=this.curPos();
-          let pct=cur; for(let i=0;i<6;i++){ const c=16+Math.random()*66; if(Math.abs(c-cur)>18){ pct=c; break; } }
-          const ms=2200+Math.random()*1000;
-          this.walkTo(pct, ms);
+          let tx=cur.x, ty=cur.y;
+          for(let i=0;i<8;i++){
+            const x=24+Math.random()*52, y=2.5+Math.random()*12.5;
+            if(Math.hypot(x-cur.x,(y-cur.y)*2.5)>15){ tx=x; ty=y; break; }
+          }
+          const ms=Math.max(1800, Math.min(3600, 1600+Math.hypot(tx-cur.x,(ty-cur.y)*2.5)*55));
+          this.walkTo(tx, ty, ms);
           this.play('踱步');
-          setTimeout(()=>{ if(this.action==='踱步'){ this.action='乖乖坐'; this.actionT=0; this.actionDur=CatAnim.A['乖乖坐'].dur; this.actionLoop=true; this._userAction=false; this._wrapCur(); } }, ms);
+          clearTimeout(this._walkEndT);
+          this._walkEndT=setTimeout(()=>{ if(this.action==='踱步'){ this.action='乖乖坐'; this.actionT=0; this.actionDur=CatAnim.A['乖乖坐'].dur; this.actionLoop=true; this._userAction=false; this._wrapCur(); } }, ms+60);
         } else {
           const pool=this.pooledActions().filter(a=>a!=='乖乖坐' && a!=='踱步');
           this.play(pool[Math.floor(Math.random()*pool.length)]);
@@ -159,23 +197,20 @@ const Cat = {
     };
     this.moveTimer=setTimeout(loop, 3600);
   },
-  stop(){ clearTimeout(this.moveTimer); },
+  stop(){ clearTimeout(this.moveTimer); clearTimeout(this._walkEndT); clearTimeout(this._walkT); this._walking=false; this.targetYaw=0; },
 
   play(name){
     if(!this.ready) return;
     this.rebuildIfNeeded();
     const anim=CatAnim.A[name]?name:'乖乖坐';
-    this._userAction = (name && name!=='乖乖坐');
+    this._userAction = (name && name!=='乖乖坐' && name!=='踱步');
     this.actionName=name||anim;
     this.action=anim; this.actionT=0;
     this.actionDur=(CatAnim.A[anim]&&CatAnim.A[anim].dur)||this.DUR[anim]||2.5;
     this.actionLoop=!!(CatAnim.A[anim]&&CatAnim.A[anim].loop);
     const b=document.getElementById('catBubble');
-    if(b && name && name!=='乖乖坐' && CatAnim.A[name]) b.textContent=(this.ACTION_EMOJI[name]?this.ACTION_EMOJI[name]+' ':'🐾 ')+name;
-    if(['玩毛线球','追尾巴','蹭蹭你','抓蝴蝶','扭扭舞','转圈圈'].includes(name)) this.moveTo(28+Math.random()*40);
-    else if(['乖乖坐','蜷着睡','眯眼打盹'].includes(name)) this.moveTo(44+Math.random()*8);
-    // 用户指定的动作结束后回到待机状态（不保留用户锁定）
-    else if(name && name!=='踱步' && name!=='乖乖坐') this._userAction=false;
+    if(b && name && name!=='乖乖坐' && name!=='踱步' && CatAnim.A[name]) b.textContent=(this.ACTION_EMOJI[name]?this.ACTION_EMOJI[name]+' ':'🐾 ')+name;
+    // 位置保持在原地（不再被动作强行拉回中间）；动作结束后自动回待机
   },
 
   loop(){
@@ -195,8 +230,11 @@ const Cat = {
         const target=CatAnim.sample(this.action, this.actionT);
         CatAnim.blend(this.cur, target, dt, 13);
         CatAnim.apply(this.model, this.cur, this.t, dt);
-        // 拖动旋转（松手后慢慢转回正面）
-        this.dragYaw*=Math.pow(0.06, dt); // 松手后很快转回正面，不会停在侧/背面
+        // 朝向：行走时面朝前进方向，停下后慢慢转回正面；拖动偏移很快回正
+        let ty=this.targetYaw||0;
+        let d=ty-this.yaw; while(d>Math.PI) d-=Math.PI*2; while(d<-Math.PI) d+=Math.PI*2;
+        this.yaw+=d*Math.min(1, dt*7);
+        this.dragYaw*=Math.pow(0.06, dt);
         this.model.view.rotation.y=this.yaw+this.dragYaw;
       }
       this.renderer.render(this.scene,this.camera);

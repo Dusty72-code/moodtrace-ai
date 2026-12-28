@@ -107,7 +107,7 @@ const App = {
     this.profile=profile;
     this.go('home');
     this.toast(currentLang==='zh'?`🐾 欢迎 ${name} 来到你的小家～`:`🐾 ${name} is happy to meet you～`);
-    setTimeout(()=>{ const b=document.getElementById('catBubble'); if(b) b.textContent=currentLang==='zh'?'喵～以后请多关照！':'Meow～ let\'s be friends!'; Cat.play('开心蹦'); }, 400);
+    setTimeout(()=>{ const b=document.getElementById('catBubble'); if(b) b.textContent=currentLang==='zh'?'喵～以后请多关照！':'Meow～ let\'s be friends!'; Cat.play('轻盈一跳'); }, 400);
   },
 
   esc(s){ return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); },
@@ -125,6 +125,7 @@ const App = {
   // ---------- home: the kitten's room ----------
   go(view){
     Cat.stop(); Music.stop();
+    if(typeof Games!=='undefined' && Games.stopAll) Games.stopAll();
     this.view = view;
     if(view==='home') this.renderHome();
     else if(view==='shop') this.renderShop();
@@ -198,8 +199,8 @@ const App = {
     if(typeof Cat==='undefined'){ holder.innerHTML='<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:56px">🐱</div>'; return; }
     Cat.mount(holder);
     holder.addEventListener('click',()=>{
-      const pool=Cat.pooledActions();
-      const a=pool[Math.floor(Math.random()*pool.length)];
+      const pool=Cat.pooledActions().filter(a=>a!=='乖乖坐');
+      const a=pool[Math.floor(Math.random()*pool.length)]||'轻盈一跳';
       Cat.play(a);
       const b=document.getElementById('catBubble'); if(b) b.textContent='🐾 '+a;
       Store.bumpStat('chats');
@@ -296,7 +297,7 @@ const App = {
       ['checkin','📅',t('quest_checkin'),10],
       ['chat','💬',t('quest_chat'),5],
       ['gomoku','⚫',t('quest_gomoku'),8],
-      ['draw','🎨',t('quest_draw'),8]
+      ['play','🎮',currentLang==='zh'?'玩一局小游戏':'Play a mini game',8]
     ];
   },
   renderQuests(){
@@ -316,7 +317,7 @@ const App = {
     if(k==='checkin') this.go('checkin');
     else if(k==='chat') this.startChat();
     else if(k==='gomoku'){ this.go('games'); Games.startGomoku(); }
-    else if(k==='draw'){ this.go('games'); Games.startDraw('me'); }
+    else if(k==='play'){ this.go('games'); }
   },
   // called by real actions; requires a real daily action before paying, once per day
   completeQuest(k){
@@ -443,15 +444,16 @@ const App = {
 
   // ---------- games ----------
   renderGames(){
+    const best=(Store.getGame().cakeBest||0);
     this.setView(`
       <h2>🎮 ${t('games_title')}</h2>
-      <div class="card game-card" onclick="Games.startDraw('me')">
-        <div class="game-emoji">🎨</div>
-        <div><b>${t('game_dg')} · ${t('dg_me')}</b><p>${t('dg_rule')}</p></div>
+      <div class="card game-card" onclick="Games.startPlane()">
+        <div class="game-emoji">✈️</div>
+        <div><b>${currentLang==='zh'?'小猫打飞机':'Kitten Sky Defense'}</b><p>${currentLang==='zh'?'左右操控飞机自动开炮，把俯冲下来的敌机全打掉 · 24 种随机关卡':'Move left & right — your plane fires nonstop. Clear waves of incoming planes · 24 random stages'}</p></div>
       </div>
-      <div class="card game-card" onclick="Games.startDraw('cat')">
-        <div class="game-emoji">🖍️</div>
-        <div><b>${t('game_dg')} · ${t('dg_cat')}</b><p>${t('dg_rule')}</p></div>
+      <div class="card game-card" onclick="Games.startCake()">
+        <div class="game-emoji">🎂</div>
+        <div><b>${currentLang==='zh'?'小猫跳蛋糕':'Kitten Cake Hop'}</b><p>${currentLang==='zh'?`1 分钟里跳上尽可能多的蛋糕 · 最高纪录 ${best} 个`:`Hop onto as many cakes as you can in 60s · Best ${best}`}</p></div>
       </div>
       <div class="card game-card" onclick="Games.startGomoku()">
         <div class="game-emoji">⚫</div>
