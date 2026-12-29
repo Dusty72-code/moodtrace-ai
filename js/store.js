@@ -22,8 +22,8 @@ const Store = {
       ownedActions: [],         // shop-bought action ids
       checkin: { last:'', streak:0, total:0 },
       quests: { date:'', done:{} },
-      daily: { date:'', chat:0, gomoku:0, draw:0, checkin:0 },
-      stats: { since:'', chats:0, gomoku:0, gomokuWins:0, draw:0, drawCorrect:0, letters:0, moments:[] },
+      daily: { date:'', chat:0, gomoku:0, checkin:0 },
+      stats: { since:'', chats:0, gomoku:0, gomokuWins:0, letters:0, moments:[] },
       music: true
     };
   },
@@ -34,12 +34,19 @@ const Store = {
     const out={...d,...g};
     out.checkin={...d.checkin,...(g.checkin||{})};
     out.quests={...d.quests,...(g.quests||{})};
+    let dirty=false;
     out.daily={...d.daily,...(g.daily||{})};
     out.stats={...d.stats,...(g.stats||{})};
+    if('draw' in out.daily){ delete out.daily.draw; dirty=true; }
+    if('draw' in out.stats){ delete out.stats.draw; dirty=true; }
+    if('drawCorrect' in out.stats){ delete out.stats.drawCorrect; dirty=true; }
     if(!Array.isArray(out.owned)) out.owned=['sofa'];
     if(!Array.isArray(out.placed)) out.placed=['sofa'];
     if(!Array.isArray(out.ownedActions)) out.ownedActions=[];
     if(!Array.isArray(out.stats.moments)) out.stats.moments=[];
+    const kept=out.stats.moments.filter(m=>!m || !/你画我猜|draw\s*&\s*guess|\bcorrect\b|题答对/i.test(m.text||''));
+    if(kept.length!==out.stats.moments.length){ out.stats.moments=kept; dirty=true; }
+    if(dirty) this.set('game',out);
     return out;
   },
   saveGame(){ this.game=this.getGame(); this.set('game',this.game); return this.game; },
@@ -54,7 +61,7 @@ const Store = {
   // real daily action counter — quests are unlocked from these, never from a tap
   bumpDaily(key){
     const g=this.getGame(), today=this.todayStr();
-    if(g.daily.date!==today) g.daily={date:today,chat:0,gomoku:0,draw:0,checkin:0};
+    if(g.daily.date!==today) g.daily={date:today,chat:0,gomoku:0,checkin:0};
     g.daily[key]=(g.daily[key]||0)+1;
     this.set('game',g); this.game=g; return g.daily[key];
   },
@@ -91,11 +98,6 @@ const Store = {
 
   // ---- direct AI call ----
   buildSystem(profile, lang, mode){
-    if(mode==='guess'){
-      return lang==='zh'
-        ? '你是猜画裁判。看用户发来的简笔画，从用户给出的候选词列表里挑一个最接近画面内容的词。只输出那个词本身，禁止解释、禁止标点、禁止多余文字。'
-        : 'You are a drawing-guessing judge. Look at the doodle and pick the single closest word from the candidate list given by the user. Output ONLY that word, no punctuation, no explanation.';
-    }
     const name=(profile||{}).name||'伙伴', persona=(profile||{}).persona||'pet', role=(profile||{}).role||'';
     let traits=(profile||{}).traits||[]; if(typeof traits==='string') traits=[traits];
     const tt=lang==='zh'?traits.join('、'):traits.join(', ');
@@ -149,8 +151,8 @@ body
       if(firstUser) firstUser.content=[{type:'image_url',image_url:{url:image}},{type:'text',text:firstUser.content||'这张图片'}];
     }
     const url=cfg.base_url.replace(/\/$/,'')+'/chat/completions';
-    const maxTok = mode==='guess' ? 16 : (mode==='chat' ? 90 : 450);
-    const payload={model:cfg.model,messages:[{role:'system',content:this.buildSystem(this.profile,lang,mode)},...msgs],temperature:(mode==='guess'?0.2:0.85),max_tokens:maxTok};
+    const maxTok = mode==='chat' ? 90 : 450;
+    const payload={model:cfg.model,messages:[{role:'system',content:this.buildSystem(this.profile,lang,mode)},...msgs],temperature:0.85,max_tokens:maxTok};
     const headers={'Authorization':'Bearer '+cfg.api_key,'Content-Type':'application/json'};
 
     // Try streaming first: words appear as soon as the server starts producing.

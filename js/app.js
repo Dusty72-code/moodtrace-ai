@@ -288,7 +288,7 @@ const App = {
   },
   questProgress(k){
     const g=Store.getGame(), today=Store.todayStr();
-    const d=(g.daily&&g.daily.date===today)?g.daily:{chat:0,gomoku:0,draw:0,checkin:0};
+    const d=(g.daily&&g.daily.date===today)?g.daily:{chat:0,gomoku:0,checkin:0};
     if(k==='checkin') return (g.checkin.last===today)?1:0;
     return d[k]||0;
   },
@@ -466,8 +466,8 @@ const App = {
     const g=Store.getGame(), s=g.stats||{};
     const days=s.since?Math.max(1,Math.floor((Date.now()-new Date(s.since).getTime())/86400000)+1):1;
     const moments=s.moments||[];
-    // pick the most meaningful moment: prefer a win or a good draw round
-    const highlight=moments.find(m=>/赢|won|wrote|信|答对|correct/.test(m.text)) || moments[moments.length-1];
+    // pick the most meaningful moment: prefer a win or a letter
+    const highlight=moments.find(m=>/赢|\bwon\b|wrote|信/i.test(m.text)) || moments[moments.length-1];
     const best=highlight?highlight.text:(currentLang==='zh'?'故事才刚刚开始，今天就是第一章～':'The story just began — today is chapter one～');
     const recent=moments.slice(-4).reverse();
     this.setView(`
@@ -479,8 +479,6 @@ const App = {
       <div class="story-grid">
         <div class="story-stat"><b>${days}</b><span>${t('story_days')}</span></div>
         <div class="story-stat"><b>${s.gomoku||0}</b><span>${t('story_gomoku')}</span></div>
-        <div class="story-stat"><b>${s.draw||0}</b><span>${t('story_draw')}</span></div>
-        <div class="story-stat"><b>${s.drawCorrect||0}</b><span>${t('story_correct')}</span></div>
         <div class="story-stat"><b>${s.chats||0}</b><span>${t('story_chats')}</span></div>
         <div class="story-stat"><b>${s.letters||0}</b><span>${t('story_letters')}</span></div>
       </div>

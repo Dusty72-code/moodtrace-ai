@@ -20,7 +20,7 @@ const I18N = {
     checkin_title: "每日签到", checkin_done: "今天已经签过啦", checkin_get: "领取签到",
     checkin_streak: "连续签到", checkin_total: "累计签到", checkin_reward: "签到 +10 金币",
     quest_title: "每日任务", quest_chat: "和小猫聊一次天", quest_gomoku: "和小猫下一局五子棋",
-    quest_draw: "和小猫玩一局你画我猜", quest_checkin: "每日签到", quest_claim: "领取", quest_claimed: "已领取",
+    quest_checkin: "每日签到", quest_claim: "领取", quest_claimed: "已领取",
     // room / placement
     room_title: "布置小家", place_hint: "从仓库把家具、玩具放进房间，点房间里的物品可以收回仓库",
     warehouse: "我的仓库", placed: "已摆放", pick_up: "收回仓库", put_in: "放进房间",
@@ -31,11 +31,10 @@ const I18N = {
     shop_not_enough: "金币不够啦，去签到或玩游戏赚一点～", shop_bought: "买好啦，去「放置」摆上吧",
     shop_action_bought: "新动作学会啦，小猫会偶尔表演哦",
     // games
-    games_title: "和小猫玩", game_dg: "你画我猜", game_gomoku: "五子棋",
-    dg_me: "我画，小猫猜", dg_cat: "小猫画，我猜", dg_rule: "5 题里答对 3 题，奖励 10 金币",
+    games_title: "和小猫玩", game_gomoku: "五子棋",
     // story
-    story_title: "我们的故事", story_days: "相伴天数", story_gomoku: "五子棋", story_draw: "你画我猜",
-    story_correct: "答对题数", story_chats: "聊天次数", story_letters: "写给你的信",
+    story_title: "我们的故事", story_days: "相伴天数", story_gomoku: "五子棋",
+    story_chats: "聊天次数", story_letters: "写给你的信",
     story_moment: "影响小猫最深的一次", story_music: "舒缓音乐", story_music_on: "音乐开", story_music_off: "音乐关",
     // chat
     chat_title: "聊聊今天", chat_upload: "传张照片", chat_placeholder: "说点什么吧…",
@@ -88,7 +87,7 @@ const I18N = {
     checkin_title: "Daily check-in", checkin_done: "Already checked in today", checkin_get: "Check in",
     checkin_streak: "Streak", checkin_total: "Total check-ins", checkin_reward: "+10 coins",
     quest_title: "Daily quests", quest_chat: "Chat with your kitten", quest_gomoku: "Play a game of Gomoku",
-    quest_draw: "Play a round of Draw & Guess", quest_checkin: "Daily check-in", quest_claim: "Claim", quest_claimed: "Done",
+    quest_checkin: "Daily check-in", quest_claim: "Claim", quest_claimed: "Done",
     // room / placement
     room_title: "Decorate home", place_hint: "Move items from your warehouse into the room. Tap an item in the room to put it back.",
     warehouse: "Warehouse", placed: "In the room", pick_up: "Put back", put_in: "Place",
@@ -99,11 +98,10 @@ const I18N = {
     shop_not_enough: "Not enough coins — check in or play a game～", shop_bought: "Bought! Place it in Decorate",
     shop_action_bought: "New action learned! Your kitten will show it off",
     // games
-    games_title: "Play together", game_dg: "Draw & Guess", game_gomoku: "Gomoku",
-    dg_me: "I draw, kitten guesses", dg_cat: "Kitten draws, I guess", dg_rule: "3 out of 5 correct = +10 coins",
+    games_title: "Play together", game_gomoku: "Gomoku",
     // story
-    story_title: "Our story", story_days: "Days together", story_gomoku: "Gomoku games", story_draw: "Draw & Guess",
-    story_correct: "Correct guesses", story_chats: "Chats", story_letters: "Letters written",
+    story_title: "Our story", story_days: "Days together", story_gomoku: "Gomoku games",
+    story_chats: "Chats", story_letters: "Letters written",
     story_moment: "The moment that touched your kitten most", story_music: "Soft music", story_music_on: "Music on", story_music_off: "Music off",
     // chat
     chat_title: "Let's talk", chat_upload: "Add a photo", chat_placeholder: "Say something…",
